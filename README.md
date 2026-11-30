@@ -1,0 +1,76 @@
+# CS405 Project 2 — Space Racer
+
+30 Kasım 2026: Day 1'in ilk oynanabilir geliştirme dilimi. Bu bir başlangıç prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`; motor alevinde küçük bir TSL ifadesi vardır.
+
+## Çalıştırma
+
+Node.js 22.12+ önerilir. Bu klasörde:
+
+```sh
+npm install
+npm run dev
+```
+
+Terminalin verdiği localhost adresini güncel Chrome veya Edge'de aç. Başlat düğmesine veya Enter'a bas. Renderer başlatılamazsa ekranda açıklama görünür. WebGPURenderer destek durumuna göre kendi WebGL2 backend'ine dönebilir; klasik WebGLRenderer kullanılmaz. Gerçekte kullanılan backend tarayıcı konsolundaki `spaceRacer.snapshot().backend` ile görülebilir.
+
+```sh
+npm test
+npm run build
+npm run test:browser
+```
+
+Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vite'ı 127.0.0.1:4173 üzerinde başlatıp sonunda kapatır. Chrome yoksa önce Chrome kurulmalıdır. Test görüntüleri ve backend sonucu `test-results/` içine yazılır; Git'e eklenmez. `npm test` render gerektirmeden matematiği ve kuralları sınar. Build kontrolü tek başına tarayıcı/GPU uyumluluğunu kanıtlamaz.
+
+## Kontroller
+
+| Tuş | İşlev |
+| --- | --- |
+| WASD / oklar | Sağ-sol ve yukarı-aşağı yönlendirme |
+| Shift / Ctrl | Hızı artır / azalt; hız bırakıldığında mevcut değerde kalır |
+| Space | Sınırlı atış hızıyla lazer |
+| P | Duraklat / devam et |
+| R | Sayfayı yenilemeden yeniden başlat |
+| Enter | Başlangıç, duraklama ve sonuç ekranının düğmesini çalıştır |
+
+Sekme gizlenir veya pencere odağı kaybolursa oyun duraklar, basılı tuşlar temizlenir. Devam için P veya düğme kullanılır.
+
+## Bugünkü kapsam
+
+Gemi -Z yönünde kendiliğinden ilerler. Başlangıçtan görünen gezegen (0, 0, -6000) noktasında, yarıçapı 60 birimdir. Merkeze 90 birim yaklaşmak kazanma koşuludur. Normal hız 50; minimum 40, maksimum 80 birim/s. Düz, engelsiz uçuş normal hızda yaklaşık 118 saniye; hız sınırlarında yaklaşık 74–148 saniye sürer. Yönlendirme koridoru ±26 x, ±16 y'dir.
+
+60 asteroidin boyutu, ölçeği, rengi ve başlangıç yönü farklıdır. Dönerler; üçte biri yana doğru salınır. Tekrarlanabilir testler için başlangıç dağılımı sabit tohumla üretilir. İlk asteroid ateş etmeyi ve hasarı denemek için geminin önündedir.
+
+Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır. Gemi çarpışması asteroidin yok olması ve bir can kaybıyla sonuçlanır; puan vermez. Ardından iki saniye koruma ve yanıp sönme vardır. Görsel geri bildirim kısa süreli genişleyen tel kafes flaşıdır.
+
+## Gereksinim izleme
+
+| Gereksinim | Dosya / işlev | Bugünkü görünür durum |
+| --- | --- | --- |
+| G1 hareket ve hız sınırları | `src/game.js` / `SpaceGame.update` | Var |
+| G2 gezegen, bitiş küresi, süre | `src/config.js`, `src/game.js` / `distance`, `update` | Var; texturesiz geçici gezegen |
+| G3 asteroidler | `src/game.js` / `reset`, `update`; `src/scene.js` / `buildAsteroids` | 60 farklı dönüşüm/renk, dönme ve drift |
+| G4 lazer ve flaş | `src/game.js` / `update`, `destroy`; `src/scene.js` / `sync` | Var; en yakın kesişim, atış sınırı |
+| G5 can ve koruma | `src/game.js` / `update`; `src/scene.js` / `sync` | Üç can, iki saniye, yanıp sönme |
+| G6–G7 skor ve HUD | `src/main.js` / `updateHUD` | Başlangıç, oyun, duraklama ve sonuçlarda görünür |
+| G8 durumlar | `src/game.js`, `src/main.js` | Start, playing, paused, gameover, win, restart var; God mode yok |
+| S1 scene graph | `src/scene.js` / `createShip`, `sync` | root → wing → engine → animated-flame |
+| S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı, PBR, gezegende aydınlık/karanlık sınırı; görsel geliştirme gerekli |
+| TSL başlangıcı | `src/scene.js` / `createShip` | Alevin emissive ifadesi; T2 spherical mapping henüz yok |
+| T1–T6 texture | — | Henüz yok |
+| S2 Bézier kameralar | — | Henüz yok; kamera doğrusal bir offset ile takip eder |
+| S4 God mode | — | Henüz yok; G tuşu bağlı değil |
+| Üç ek grafik tekniği | — | Henüz yok |
+
+## Kodun okunma sırası
+
+1. `src/config.js`: mesafeler, yarıçaplar ve hızlar.
+2. `src/collision.js`: kendi küre/segment kesişim matematiğimiz.
+3. `src/game.js`: renderer'dan bağımsız durum ve kurallar.
+4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
+5. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
+
+## Kaynaklar, kullanım ve bireysel çalışma
+
+Week 9 kodu yeniden kullanılmadı. Geometriler Three.js primitive'lerinden oluşturuldu; dış model, texture, font veya indirilen görsel yok. `three` MIT lisanslıdır; lisansı `node_modules/three/LICENSE` dosyasında bulunur. Three.js API başvurusu: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html).
+
+GitHub bağlantısı henüz yok.

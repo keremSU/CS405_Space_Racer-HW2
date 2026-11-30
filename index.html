@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Space Racer · Day 1</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <main id="app">
+      <div id="viewport" aria-label="Uzay yarışı sahnesi"></div>
+      <header id="hud" aria-label="Oyun göstergeleri">
+        <div><small>SPACE RACER / 01</small><strong id="state">Yükleniyor</strong></div>
+        <div><small>CAN</small><strong id="lives">3 / 3</strong></div>
+        <div><small>SKOR</small><strong id="score">0</strong></div>
+        <div><small>GEZEGENE</small><strong id="distance">6000 u</strong></div>
+        <div><small>HIZ</small><strong id="speed">50 u/s</strong></div>
+      </header>
+      <section id="overlay" aria-labelledby="title">
+        <p class="eyebrow">CS405 · 30 KASIM 2026 · DAY 1</p>
+        <h1 id="title">Space Racer</h1>
+        <p id="message">Sahne hazırlanıyor…</p>
+        <p class="controls">WASD / oklar: yön<br>Shift: hızlan · Ctrl: yavaşla · Space: ateş<br>P: duraklat · R: yeniden başlat</p>
+        <button id="action" disabled>Yükleniyor…</button>
+      </section>
+      <footer>DAY 1 PROTOTİPİ <span>Texture ve Bézier kamera henüz yok</span></footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
