@@ -104,6 +104,9 @@ async function boot() {
       renderer: view.renderer.isWebGPURenderer,
       backend: view.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2 fallback',
       frames: view.renderer.info.render.calls,
+      gpuTextures: view.renderer.info.memory.textures,
+      textures: Object.values(view.textures).map(t => ({ name: t.name, colorSpace: t.colorSpace,
+        size: t.image.width, mipmaps: t.generateMipmaps, minFilter: t.minFilter })),
     }) });
   } catch (error) {
     console.error(error);

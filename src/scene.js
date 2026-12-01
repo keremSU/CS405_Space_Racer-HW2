@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { uniform, color } from 'three/tsl';
+import { uniform, texture } from 'three/tsl';
 import { CONFIG as C } from './config.js';
+import { createTextureSet } from './textures.js';
 
 function mesh(geometry, material, parent, position = [0, 0, 0]) {
   const object = new THREE.Mesh(geometry, material);
@@ -9,24 +10,28 @@ function mesh(geometry, material, parent, position = [0, 0, 0]) {
   return object;
 }
 
-export function createShip() {
+export function createShip(textures = createTextureSet()) {
   const root = new THREE.Group();
   root.name = 'ship-root';
-  const hullMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xb1c4d7, metalness: 0.5, roughness: 0.4 });
-  const wingMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x315a82, roughness: 0.6 });
+  const surface = { map: textures.shipColor, normalMap: textures.shipNormal, roughnessMap: textures.shipRoughness, roughness: 1 };
+  const hullMaterial = new THREE.MeshStandardNodeMaterial({ ...surface, color: 0xffffff, metalness: 0.45 });
+  const wingMaterial = new THREE.MeshStandardNodeMaterial({ ...surface, color: 0x91b8d4, metalness: 0.3 });
+  const engineMaterial = new THREE.MeshStandardNodeMaterial({ ...surface, color: 0xa5b2c2, metalness: 0.5,
+    emissive: 0xffffff, emissiveMap: textures.engineEmission, emissiveIntensity: 0.25 });
   const hull = mesh(new THREE.ConeGeometry(1, 4, 8), hullMaterial, root);
   hull.name = 'hull';
   hull.rotation.x = -Math.PI / 2;
-  mesh(new THREE.SphereGeometry(0.7, 12, 8), new THREE.MeshStandardNodeMaterial({ color: 0x153d60, metalness: 0.3, roughness: 0.2 }), root, [0, 0.5, -0.4]);
+  mesh(new THREE.SphereGeometry(0.7, 12, 8), new THREE.MeshStandardNodeMaterial({ ...surface, color: 0x28658e, metalness: 0.3, roughness: 0.4 }), root, [0, 0.5, -0.4]);
   const glow = uniform(2);
-  const flameMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x28bfff });
-  // Basit, görünür TSL denemesi. Planet spherical mapping yerine geçmez.
-  flameMaterial.emissiveNode = color(0x27bfff).mul(glow);
+  const flameMaterial = new THREE.MeshStandardNodeMaterial({ map: textures.engineEmission });
+  // UV ile emissive texture okunur, oyun zamanına bağlı uniform ile çarpılır.
+  // Bu TSL denemesi planet spherical mapping yerine geçmez.
+  flameMaterial.emissiveNode = texture(textures.engineEmission).rgb.mul(glow);
   const flames = [];
   for (const side of [-1, 1]) {
     const wing = mesh(new THREE.BoxGeometry(2, 0.16, 1.8), wingMaterial, root, [side * 1.5, -0.2, 0.5]);
     wing.name = side < 0 ? 'left-wing' : 'right-wing';
-    const engine = mesh(new THREE.CylinderGeometry(0.33, 0.33, 1.5, 10), hullMaterial, wing, [side * 0.5, 0, 0.3]);
+    const engine = mesh(new THREE.CylinderGeometry(0.33, 0.33, 1.5, 10), engineMaterial, wing, [side * 0.5, 0, 0.3]);
     engine.name = 'engine';
     engine.rotation.x = -Math.PI / 2;
     const flame = mesh(new THREE.ConeGeometry(0.26, 1.2, 10), flameMaterial, engine, [0, -1.15, 0]);
@@ -36,6 +41,15 @@ export function createShip() {
   }
   // root → wing → engine → flame: parent değişirse çocuklar da taşınır.
   return { root, flames, glow };
+}
+
+export function createAsteroidMaterial(textures, shade) {
+  return new THREE.MeshStandardNodeMaterial({
+    color: new THREE.Color().setHSL(0.06 + shade * 0.06, 0.12, 0.6 + shade * 0.25),
+    map: textures.rockColor, normalMap: textures.rockNormal,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: textures.rockRoughness, roughness: 1,
+  });
 }
 
 export class SceneView {
@@ -52,7 +66,8 @@ export class SceneView {
     const starLight = new THREE.DirectionalLight(0xffe2b3, 3.5);
     starLight.position.set(300, 100, 200);
     this.scene.add(starLight);
-    this.ship = createShip();
+    this.textures = createTextureSet();
+    this.ship = createShip(this.textures);
     this.scene.add(this.ship.root);
     this.planet = mesh(new THREE.SphereGeometry(C.planet.radius, 48, 32),
       new THREE.MeshStandardNodeMaterial({ color: 0x3477ad, roughness: 0.9 }), this.scene,
@@ -92,7 +107,7 @@ export class SceneView {
   buildAsteroids() {
     for (const m of this.asteroidMeshes) { this.scene.remove(m); m.material.dispose(); }
     this.asteroidMeshes = this.game.asteroids.map(a => {
-      const material = new THREE.MeshStandardNodeMaterial({ color: new THREE.Color().setHSL(0.06 + a.shade * 0.06, 0.12, 0.24 + a.shade * 0.2), roughness: 0.95 });
+      const material = createAsteroidMaterial(this.textures, a.shade);
       const m = mesh(this.rockGeometry, material, this.scene);
       // Her eksende ölçek <= radius; collision küresi görünür kayayı kapsar.
       m.scale.set(a.radius, a.radius * (0.65 + a.shade * 0.3), a.radius * (0.75 + a.shade * 0.2));

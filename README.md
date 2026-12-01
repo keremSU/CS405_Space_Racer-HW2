@@ -1,6 +1,6 @@
 # CS405 Project 2 — Space Racer
 
-30 Kasım 2026: Day 1'in ilk oynanabilir geliştirme dilimi. Bu bir başlangıç prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`; motor alevinde küçük bir TSL ifadesi vardır.
+1 Aralık 2026: Day 1 oynanışının üzerine gemi ve asteroid texture dilimi eklendi. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`; motor alevi TSL ile emissive texture okur.
 
 ## Çalıştırma
 
@@ -21,6 +21,8 @@ npm run test:browser
 
 Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vite'ı 127.0.0.1:4173 üzerinde başlatıp sonunda kapatır. Chrome yoksa önce Chrome kurulmalıdır. Test görüntüleri ve backend sonucu `test-results/` içine yazılır; Git'e eklenmez. `npm test` render gerektirmeden matematiği ve kuralları sınar. Build kontrolü tek başına tarayıcı/GPU uyumluluğunu kanıtlamaz.
 
+`npm run dev` çalışırken `/tests/fixtures/textures.html` adresi sabit kameralı bir karşılaştırma sahnesi açar. Gemi texture açık/kapalı, asteroid normal map açık/kapalı olarak yan yana görünür. Bu yalnız geliştirme ve öğrenme sahnesidir; oyun kamerasının veya final demonun yerine geçmez.
+
 ## Kontroller
 
 | Tuş | İşlev |
@@ -34,7 +36,7 @@ Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vit
 
 Sekme gizlenir veya pencere odağı kaybolursa oyun duraklar, basılı tuşlar temizlenir. Devam için P veya düğme kullanılır.
 
-## Bugünkü kapsam
+## Mevcut kapsam
 
 Gemi -Z yönünde kendiliğinden ilerler. Başlangıçtan görünen gezegen (0, 0, -6000) noktasında, yarıçapı 60 birimdir. Merkeze 90 birim yaklaşmak kazanma koşuludur. Normal hız 50; minimum 40, maksimum 80 birim/s. Düz, engelsiz uçuş normal hızda yaklaşık 118 saniye; hız sınırlarında yaklaşık 74–148 saniye sürer. Yönlendirme koridoru ±26 x, ±16 y'dir.
 
@@ -55,8 +57,12 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | G8 durumlar | `src/game.js`, `src/main.js` | Start, playing, paused, gameover, win, restart var; God mode yok |
 | S1 scene graph | `src/scene.js` / `createShip`, `sync` | root → wing → engine → animated-flame |
 | S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı, PBR, gezegende aydınlık/karanlık sınırı; görsel geliştirme gerekli |
-| TSL başlangıcı | `src/scene.js` / `createShip` | Alevin emissive ifadesi; T2 spherical mapping henüz yok |
-| T1–T6 texture | — | Henüz yok |
+| T1 UV ve renk uzayı | `src/textures.js` / `createTextureSet`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Gemi ve asteroid UV'leriyle renk texture; sRGB |
+| T2 spherical mapping | — | Henüz yok; gezegen texturesiz |
+| T3 sky texture | — | Henüz yok; yıldızlar nokta olarak çizilir |
+| T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Panel ve kaya normal map'leri; NoColorSpace |
+| T5 mipmaps | `src/textures.js` / `makeTexture` | 7 texture için açık, asteroid dahil; gezegen henüz eksik |
+| T6 veri/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial` | Roughness haritaları ve motor emissive haritası; TSL alev örneklemesi |
 | S2 Bézier kameralar | — | Henüz yok; kamera doğrusal bir offset ile takip eder |
 | S4 God mode | — | Henüz yok; G tuşu bağlı değil |
 | Üç ek grafik tekniği | — | Henüz yok |
@@ -67,10 +73,20 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 2. `src/collision.js`: kendi küre/segment kesişim matematiğimiz.
 3. `src/game.js`: renderer'dan bağımsız durum ve kurallar.
 4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
-5. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
+5. `src/textures.js`: kodla üretilen texeller, renk uzayları, normal üretimi ve filtreleme.
+6. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
 
 ## Kaynaklar, kullanım ve bireysel çalışma
 
-Week 9 kodu yeniden kullanılmadı. Geometriler Three.js primitive'lerinden oluşturuldu; dış model, texture, font veya indirilen görsel yok. `three` MIT lisanslıdır; lisansı `node_modules/three/LICENSE` dosyasında bulunur. Three.js API başvurusu: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html).
+Week 9 kodu yeniden kullanılmadı. Geometriler Three.js primitive'lerinden oluşturuldu; dış model, texture, font veya indirilen görsel yok. Texture'lar başlangıçta CPU üzerinde kodla üretilir ve UV üzerinden gerçek DataTexture olarak örneklenir; yüzey rengi shader içinde sabit bir desenle taklit edilmez. `three` MIT lisanslıdır; lisansı `node_modules/three/LICENSE` dosyasında bulunur.
+
+| Varlık | Kaynak | Lisans / kullanım |
+| --- | --- | --- |
+| Gemi panel renk/normal/roughness | `src/textures.js` / `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
+| Asteroid renk/normal/roughness | `src/textures.js` / `rockHeight`, `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
+| Motor emissive | `src/textures.js` / `createTextureSet` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
+| Geometriler ve favicon | `src/scene.js`, `public/favicon.svg` | Primitive ve SVG şekilleri; dış model/görsel yok |
+
+API başvuruları: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), [DataTexture](https://threejs.org/docs/pages/DataTexture.html), [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html). Bu kaynaklar API başvurusudur; Week 9 yeniden kullanımı olarak sunulmaz.
 
 GitHub bağlantısı henüz yok.

@@ -33,6 +33,8 @@ try {
   const snap = () => page.evaluate(() => window.spaceRacer.snapshot());
   const start = await snap();
   assert.equal(start.state, 'start'); assert.equal(start.asteroidCount, 60); assert.equal(start.renderer, true);
+  assert.equal(start.textures.length, 7);
+  assert.ok(start.textures.every(t => t.mipmaps && t.size === 256));
   await mkdir('test-results', { recursive: true });
   await page.screenshot({ path: 'test-results/start.png' });
   await page.getByRole('button', { name: 'Uçuşu başlat' }).click();
@@ -61,6 +63,15 @@ try {
   assert.ok((await snap()).invulnerable > 0);
   await page.screenshot({ path: 'test-results/collision.png' });
   await page.keyboard.press('KeyP');
+  // Restart boyunca aynı texture seti kullanılmalı; GPU texture sayısı büyümemeli.
+  let textureCount;
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('KeyR'); await page.keyboard.press('KeyP');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const currentCount = (await snap()).gpuTextures;
+    if (textureCount === undefined) textureCount = currentCount;
+    assert.equal(currentCount, textureCount, 'restarts must not leak textures');
+  }
   await page.setViewportSize({ width: 650, height: 800 });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.screenshot({ path: 'test-results/narrow.png' });
@@ -69,8 +80,18 @@ try {
   const hudBounds = await page.locator('#hud').boundingBox();
   const overlayBounds = await page.locator('#overlay').boundingBox();
   assert.ok(hudBounds.y + hudBounds.height < overlayBounds.y, 'HUD must remain above pause overlay');
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto('http://127.0.0.1:4173/tests/fixtures/textures.html');
+  await page.waitForFunction(() => window.textureLab, null, { timeout: 30000 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.screenshot({ path: 'test-results/textures.png' });
+  const textureLab = await page.evaluate(() => window.textureLab.results);
+  if (start.backend === 'WebGPU') {
+    for (let i = 0; i < 7; i++) assert.ok(textureLab.some(r => r.levels[i] === 9), `texture ${i} must have GPU mip levels 256 through 1`);
+  }
   assert.deepEqual(errors, []);
-  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'laser score', 'three lives', 'pause freezes simulation while rendering', 'steering', 'speed change', 'restart', 'collision costs one life and starts invulnerability', 'resize', 'no browser errors'], backend: start.backend, errors, warnings };
+  assert.deepEqual(warnings, []);
+  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'laser score', 'three lives', 'pause freezes simulation while rendering', 'steering', 'speed change', 'restart', 'collision costs one life and starts invulnerability', 'resize', '7 textures and GPU mip chains', 'restart texture memory stable', 'material comparison rendered', 'no browser errors'], backend: start.backend, textureCount, textureLab, errors, warnings };
   await writeFile('test-results/browser.json', JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } finally {
