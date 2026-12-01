@@ -33,8 +33,11 @@ try {
   const snap = () => page.evaluate(() => window.spaceRacer.snapshot());
   const start = await snap();
   assert.equal(start.state, 'start'); assert.equal(start.asteroidCount, 60); assert.equal(start.renderer, true);
-  assert.equal(start.textures.length, 7);
-  assert.ok(start.textures.every(t => t.mipmaps && t.size === 256));
+  assert.equal(start.textures.length, 10);
+  assert.ok(start.textures.every(t => t.mipmaps));
+  assert.equal(start.skyCameraDistance, 0);
+  assert.equal(start.textures.find(t => t.name === 'planet-equirect-color').size, 1024);
+  assert.equal(start.textures.find(t => t.name === 'sky-equirect-color').size, 2048);
   await mkdir('test-results', { recursive: true });
   await page.screenshot({ path: 'test-results/start.png' });
   await page.getByRole('button', { name: 'Uçuşu başlat' }).click();
@@ -50,6 +53,7 @@ try {
   const stillPaused = await snap();
   assert.equal(stillPaused.time, paused.time); assert.equal(stillPaused.distance, paused.distance);
   assert.equal(stillPaused.bolts, paused.bolts); assert.ok(stillPaused.frames > paused.frames);
+  assert.equal(stillPaused.planetRotation, paused.planetRotation);
   await page.getByRole('button', { name: 'Devam et' }).click();
   await page.keyboard.down('KeyD');
   await page.waitForFunction(x => window.spaceRacer.snapshot().ship.x > x + 2, paused.ship.x);
@@ -71,6 +75,7 @@ try {
     const currentCount = (await snap()).gpuTextures;
     if (textureCount === undefined) textureCount = currentCount;
     assert.equal(currentCount, textureCount, 'restarts must not leak textures');
+    assert.equal((await snap()).skyCameraDistance, 0);
   }
   await page.setViewportSize({ width: 650, height: 800 });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -89,9 +94,25 @@ try {
   if (start.backend === 'WebGPU') {
     for (let i = 0; i < 7; i++) assert.ok(textureLab.some(r => r.levels[i] === 9), `texture ${i} must have GPU mip levels 256 through 1`);
   }
+  const spaceLabs = [];
+  for (const suffix of ['', '?webgl']) {
+    await page.goto(`http://127.0.0.1:4173/tests/fixtures/space.html${suffix}`);
+    await page.waitForFunction(() => window.spaceLab, null, { timeout: 30000 });
+    await page.screenshot({ path: `test-results/space${suffix ? '-webgl' : ''}.png`, fullPage: true });
+    const spaceLab = await page.evaluate(() => window.spaceLab);
+    spaceLabs.push(spaceLab);
+    if (suffix) assert.equal(spaceLab.backend, 'WebGL2');
+    assert.equal(spaceLab.noUVAttribute, true);
+    assert.ok(spaceLab.coRotationMeanError < 0.5, 'texture must remain fixed to the rotating planet');
+    assert.ok(spaceLab.skyTranslationMeanError < 0.5, 'camera-centred sky must not gain parallax');
+    assert.ok(spaceLab.foregroundCenter[0] > 240 && spaceLab.foregroundCenter[1] < 5, 'sky must not cover foreground geometry');
+    assert.ok(spaceLab.seamFixed > 235, 'analytic gradients must preserve the bright seam texels');
+    assert.ok(spaceLab.seamImplicit < 220, 'control case must reproduce incorrect mip selection');
+    if (spaceLab.backend === 'WebGPU') assert.deepEqual(spaceLab.mipLevels, { planetColor: 11, planetRoughness: 11, skyColor: 12 });
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
-  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'laser score', 'three lives', 'pause freezes simulation while rendering', 'steering', 'speed change', 'restart', 'collision costs one life and starts invulnerability', 'resize', '7 textures and GPU mip chains', 'restart texture memory stable', 'material comparison rendered', 'no browser errors'], backend: start.backend, textureCount, textureLab, errors, warnings };
+  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'laser score', 'three lives', 'pause freezes simulation while rendering', 'steering', 'speed change', 'restart', 'collision costs one life and starts invulnerability', 'resize', '10 textures and GPU mip chains', 'restart texture memory stable', 'material comparison rendered', 'object-space mapping without UV attribute', 'longitude seam GPU regression', 'sky translation and depth', 'space shader WebGL2 fallback', 'no browser errors'], backend: start.backend, textureCount, textureLab, spaceLabs, errors, warnings };
   await writeFile('test-results/browser.json', JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } finally {

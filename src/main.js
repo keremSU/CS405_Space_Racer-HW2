@@ -106,7 +106,9 @@ async function boot() {
       frames: view.renderer.info.render.calls,
       gpuTextures: view.renderer.info.memory.textures,
       textures: Object.values(view.textures).map(t => ({ name: t.name, colorSpace: t.colorSpace,
-        size: t.image.width, mipmaps: t.generateMipmaps, minFilter: t.minFilter })),
+        size: t.image.width, height: t.image.height, mipmaps: t.generateMipmaps, minFilter: t.minFilter })),
+      skyCameraDistance: view.sky.position.distanceTo(view.camera.position),
+      planetRotation: view.planet.rotation.y,
     }) });
   } catch (error) {
     console.error(error);

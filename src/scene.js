@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { uniform, texture } from 'three/tsl';
 import { CONFIG as C } from './config.js';
 import { createTextureSet } from './textures.js';
+import { createSpaceTextureSet } from './space-textures.js';
+import { createPlanetMaterial, createSkyMaterial } from './spherical.js';
 
 function mesh(geometry, material, parent, position = [0, 0, 0]) {
   const object = new THREE.Mesh(geometry, material);
@@ -25,7 +27,7 @@ export function createShip(textures = createTextureSet()) {
   const glow = uniform(2);
   const flameMaterial = new THREE.MeshStandardNodeMaterial({ map: textures.engineEmission });
   // UV ile emissive texture okunur, oyun zamanına bağlı uniform ile çarpılır.
-  // Bu TSL denemesi planet spherical mapping yerine geçmez.
+    // Gezegen ayrı olarak spherical.js içindeki object-space TSL örneklemesini kullanır.
   flameMaterial.emissiveNode = texture(textures.engineEmission).rgb.mul(glow);
   const flames = [];
   for (const side of [-1, 1]) {
@@ -66,24 +68,15 @@ export class SceneView {
     const starLight = new THREE.DirectionalLight(0xffe2b3, 3.5);
     starLight.position.set(300, 100, 200);
     this.scene.add(starLight);
-    this.textures = createTextureSet();
+    this.textures = { ...createTextureSet(), ...createSpaceTextureSet() };
     this.ship = createShip(this.textures);
     this.scene.add(this.ship.root);
     this.planet = mesh(new THREE.SphereGeometry(C.planet.radius, 48, 32),
-      new THREE.MeshStandardNodeMaterial({ color: 0x3477ad, roughness: 0.9 }), this.scene,
+      createPlanetMaterial(this.textures), this.scene,
       [C.planet.x, C.planet.y, C.planet.z]);
-    // Geçici yıldız noktaları: T3'ün texture sky gereksinimini karşılamaz.
-    const positions = [];
-    for (let i = 0; i < 900; i++) {
-      const y = 1 - 2 * (i + 0.5) / 900;
-      const angle = i * Math.PI * (3 - Math.sqrt(5));
-      const r = Math.sqrt(1 - y * y);
-      positions.push(3500 * r * Math.cos(angle), 3500 * y, 3500 * r * Math.sin(angle));
-    }
-    const starsGeometry = new THREE.BufferGeometry();
-    starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    this.stars = new THREE.Points(starsGeometry, new THREE.PointsMaterial({ color: 0x91a9cb, size: 3, sizeAttenuation: true, depthWrite: false }));
-    this.scene.add(this.stars);
+    // Kamera merkezli sky sphere; depth yazmadığı için gezegen/gemi önünü kapatmaz.
+    this.sky = mesh(new THREE.SphereGeometry(7500, 64, 32), createSkyMaterial(this.textures), this.scene);
+    this.sky.renderOrder = -100;
     this.asteroidMeshes = [];
     this.boltMeshes = new Map();
     this.flashMeshes = new Map();
@@ -156,6 +149,6 @@ export class SceneView {
     // Geçici doğrusal takip kamerası; S2 Bézier kamerası değildir.
     this.camera.position.set(g.ship.x * 0.65, g.ship.y * 0.65 + 6, g.ship.z + 18);
     this.camera.lookAt(g.ship.x * 0.7, g.ship.y * 0.7, g.ship.z - 65);
-    this.stars.position.copy(this.camera.position);
+    this.sky.position.copy(this.camera.position);
   }
 }

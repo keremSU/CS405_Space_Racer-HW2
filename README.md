@@ -1,6 +1,6 @@
 # CS405 Project 2 — Space Racer
 
-1 Aralık 2026: Day 1 oynanışının üzerine gemi ve asteroid texture dilimi eklendi. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`; motor alevi TSL ile emissive texture okur.
+1 Aralık 2026: Day 1 oynanışı, gemi/asteroid texture'ları ve gezegen/sky dilimi hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`. Gezegen yerel konumdan TSL spherical mapping ve dikiş düzeltmesi kullanır.
 
 ## Çalıştırma
 
@@ -22,6 +22,8 @@ npm run test:browser
 Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vite'ı 127.0.0.1:4173 üzerinde başlatıp sonunda kapatır. Chrome yoksa önce Chrome kurulmalıdır. Test görüntüleri ve backend sonucu `test-results/` içine yazılır; Git'e eklenmez. `npm test` render gerektirmeden matematiği ve kuralları sınar. Build kontrolü tek başına tarayıcı/GPU uyumluluğunu kanıtlamaz.
 
 `npm run dev` çalışırken `/tests/fixtures/textures.html` adresi sabit kameralı bir karşılaştırma sahnesi açar. Gemi texture açık/kapalı, asteroid normal map açık/kapalı olarak yan yana görünür. Bu yalnız geliştirme ve öğrenme sahnesidir; oyun kamerasının veya final demonun yerine geçmez.
+
+`/tests/fixtures/space.html` gezegeni, sky sphere'ü ve dikiş düzeltmesinin açık/kapalı karşılaştırmasını gösterir. GPU piksel ölçümleri UV attribute'u olmadan çizimi, kaplamanın dönüşte gezegene sabit kalmasını, doğru mip seçimini ve sky derinliğini sınar. Test sahneleri `npm run build` çıktısına dahil edilmez.
 
 ## Kontroller
 
@@ -49,7 +51,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | Gereksinim | Dosya / işlev | Bugünkü görünür durum |
 | --- | --- | --- |
 | G1 hareket ve hız sınırları | `src/game.js` / `SpaceGame.update` | Var |
-| G2 gezegen, bitiş küresi, süre | `src/config.js`, `src/game.js` / `distance`, `update` | Var; texturesiz geçici gezegen |
+| G2 gezegen, bitiş küresi, süre | `src/config.js`, `src/game.js` / `distance`, `update` | Var; texture'lı ve dönen gezegen |
 | G3 asteroidler | `src/game.js` / `reset`, `update`; `src/scene.js` / `buildAsteroids` | 60 farklı dönüşüm/renk, dönme ve drift |
 | G4 lazer ve flaş | `src/game.js` / `update`, `destroy`; `src/scene.js` / `sync` | Var; en yakın kesişim, atış sınırı |
 | G5 can ve koruma | `src/game.js` / `update`; `src/scene.js` / `sync` | Üç can, iki saniye, yanıp sönme |
@@ -58,10 +60,10 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | S1 scene graph | `src/scene.js` / `createShip`, `sync` | root → wing → engine → animated-flame |
 | S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı, PBR, gezegende aydınlık/karanlık sınırı; görsel geliştirme gerekli |
 | T1 UV ve renk uzayı | `src/textures.js` / `createTextureSet`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Gemi ve asteroid UV'leriyle renk texture; sRGB |
-| T2 spherical mapping | — | Henüz yok; gezegen texturesiz |
-| T3 sky texture | — | Henüz yok; yıldızlar nokta olarak çizilir |
+| T2 spherical mapping | `src/spherical.js` / `sphericalUV`, `sphericalSample`, `createPlanetMaterial` | Object-space TSL, atan/asin UV; analitik gradients ile dikiş düzeltmesi; renk ve roughness atlası |
+| T3 sky texture | `src/space-textures.js` / `createSpaceTextureSet`; `src/scene.js` | Kamera merkezli, içten çizilen yıldız/nebula sky sphere; depthWrite kapalı |
 | T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Panel ve kaya normal map'leri; NoColorSpace |
-| T5 mipmaps | `src/textures.js` / `makeTexture` | 7 texture için açık, asteroid dahil; gezegen henüz eksik |
+| T5 mipmaps | `src/textures.js` / `makeTexture` | Tüm 10 texture için açık; gezegen atlasında 11, sky atlasında 12 seviye; trilinear filtre |
 | T6 veri/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial` | Roughness haritaları ve motor emissive haritası; TSL alev örneklemesi |
 | S2 Bézier kameralar | — | Henüz yok; kamera doğrusal bir offset ile takip eder |
 | S4 God mode | — | Henüz yok; G tuşu bağlı değil |
@@ -74,7 +76,8 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 3. `src/game.js`: renderer'dan bağımsız durum ve kurallar.
 4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
 5. `src/textures.js`: kodla üretilen texeller, renk uzayları, normal üretimi ve filtreleme.
-6. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
+6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş türevleri.
+7. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
 
 ## Kaynaklar, kullanım ve bireysel çalışma
 
@@ -85,8 +88,10 @@ Week 9 kodu yeniden kullanılmadı. Geometriler Three.js primitive'lerinden olu�
 | Gemi panel renk/normal/roughness | `src/textures.js` / `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
 | Asteroid renk/normal/roughness | `src/textures.js` / `rockHeight`, `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
 | Motor emissive | `src/textures.js` / `createTextureSet` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
+| Gezegen renk ve roughness | `src/space-textures.js` / `planetSurface`, `createSpaceTextureSet` | Bu proje için kodla üretildi; gerçek Dünya görüntüsü veya dış atlas yok |
+| Yıldız ve nebula sky atlası | `src/space-textures.js` / `createSpaceTextureSet` | Sabit tohumla kodla üretildi; üçüncü taraf asset yok |
 | Geometriler ve favicon | `src/scene.js`, `public/favicon.svg` | Primitive ve SVG şekilleri; dış model/görsel yok |
 
-API başvuruları: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), [DataTexture](https://threejs.org/docs/pages/DataTexture.html), [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html). Bu kaynaklar API başvurusudur; Week 9 yeniden kullanımı olarak sunulmaz.
+API başvuruları: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), [DataTexture](https://threejs.org/docs/pages/DataTexture.html), [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html), [TSL](https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language). Bu kaynaklar API başvurusudur; Week 9 yeniden kullanımı olarak sunulmaz.
 
 GitHub bağlantısı henüz yok.

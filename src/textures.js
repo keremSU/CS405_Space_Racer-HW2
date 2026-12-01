@@ -35,8 +35,8 @@ function rgba(size, sample) {
   return data;
 }
 
-function makeTexture(name, data, size, isColor) {
-  const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+export function makeTexture(name, data, width, isColor, height = width) {
+  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
   texture.name = name;
   // Renkler sRGB kodlu; normal/roughness sayıları gamma dönüşümü almaz.
   texture.colorSpace = isColor ? SRGBColorSpace : NoColorSpace;
