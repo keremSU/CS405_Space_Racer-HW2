@@ -1,6 +1,6 @@
 # CS405 Project 2 — Space Racer
 
-1 Aralık 2026: Day 1 oynanışı, gemi/asteroid texture'ları ve gezegen/sky dilimi hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`. Gezegen yerel konumdan TSL spherical mapping ve dikiş düzeltmesi kullanır.
+9 Aralık 2026: Temel oynanış, texture'lar, gezegen/sky ve Bézier kamera dilimi hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`.
 
 ## Çalıştırma
 
@@ -32,11 +32,14 @@ Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vit
 | WASD / oklar | Sağ-sol ve yukarı-aşağı yönlendirme |
 | Shift / Ctrl | Hızı artır / azalt; hız bırakıldığında mevcut değerde kalır |
 | Space | Sınırlı atış hızıyla lazer |
+| C | Takip / kokpit görünümü; 1,2 saniyelik Bézier geçişi |
 | P | Duraklat / devam et |
 | R | Sayfayı yenilemeden yeniden başlat |
 | Enter | Başlangıç, duraklama ve sonuç ekranının düğmesini çalıştır |
 
 Sekme gizlenir veya pencere odağı kaybolursa oyun duraklar, basılı tuşlar temizlenir. Devam için P veya düğme kullanılır.
+
+Başlat veya R sonrasında 3,2 saniyelik kamera açılışı oynar. Bu sırada yarış saati, gemi ve asteroidler bekler; ardından normal uçuş başlar. P açılışı ve kamera geçişlerini de durdurur. C açılışta, duraklatmada ve sonuç ekranlarında işlemez. Uçuşta bir geçiş bitmeden C'ye tekrar basılabilir; geçiş mevcut konumdan tersine döner.
 
 ## Mevcut kapsam
 
@@ -65,7 +68,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Panel ve kaya normal map'leri; NoColorSpace |
 | T5 mipmaps | `src/textures.js` / `makeTexture` | Tüm 10 texture için açık; gezegen atlasında 11, sky atlasında 12 seviye; trilinear filtre |
 | T6 veri/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial` | Roughness haritaları ve motor emissive haritası; TSL alev örneklemesi |
-| S2 Bézier kameralar | — | Henüz yok; kamera doğrusal bir offset ile takip eder |
+| S2 Bézier kameralar | `src/cameras/bezier.js`; `src/cameras/CameraRig.js` / `update`, `toggleView` | Kendi Bernstein hesabımız; C¹ iki parçalı intro, göz ve bakış hedefi için chase eğrileri, local-frame kokpit geçişi |
 | S4 God mode | — | Henüz yok; G tuşu bağlı değil |
 | Üç ek grafik tekniği | — | Henüz yok |
 
@@ -77,7 +80,9 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
 5. `src/textures.js`: kodla üretilen texeller, renk uzayları, normal üretimi ve filtreleme.
 6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş türevleri.
-7. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
+7. `src/cameras/bezier.js`: dört noktalı eğri ve hız hesabı.
+8. `src/cameras/CameraRig.js`: açılış, takip ve görünüm geçişi durumları.
+9. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
 
 ## Kaynaklar, kullanım ve bireysel çalışma
 

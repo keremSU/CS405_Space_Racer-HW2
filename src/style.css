@@ -1,19 +1,19 @@
-:root { font-family: Inter, system-ui, sans-serif; color: #e5f1fc; background: #030917; font-synthesis: none; }
+:root { font-family: Arial, sans-serif; color: #e8ebef; background: #030917; font-synthesis: none; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 #app, #viewport { width: 100%; height: 100dvh; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; }
 #hud { position: absolute; inset: 24px 32px auto; display: flex; gap: 44px; align-items: start; pointer-events: none; }
 #hud div:first-child { margin-right: auto; }
-small, .eyebrow { display: block; color: #84a2bd; font-size: 10px; letter-spacing: .19em; margin-bottom: 8px; }
-strong { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-#overlay { position: absolute; inset: 50% auto auto 9%; transform: translateY(-50%); max-width: 520px; padding: 30px; background: #071224ed; border: 1px solid #254663; }
+small { display: block; color: #b1b8c1; font-size: 12px; margin-bottom: 6px; }
+strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#overlay { position: absolute; inset: 50% auto auto 9%; transform: translateY(-50%); max-width: 460px; padding: 24px; background: #0c121dee; border: 1px solid #424a56; border-radius: 4px; }
 #overlay[hidden] { display: none; }
-h1 { font-size: clamp(30px, 4vw, 52px); font-weight: 500; letter-spacing: -.04em; line-height: 1.1; margin: 18px 0; }
-p { line-height: 1.65; color: #b2c7d9; }
-.controls { font-size: 12px; line-height: 1.9; }
-button { background: #7cddff; border: 0; padding: 14px 24px; color: #031323; font: inherit; font-weight: 600; cursor: pointer; margin-top: 14px; }
+h1 { font-size: 32px; font-weight: 600; line-height: 1.2; margin: 0 0 16px; }
+p { line-height: 1.6; color: #c1c7cf; }
+.controls { font-size: 13px; line-height: 1.8; }
+button { background: #dce0e5; border: 1px solid #a2aab5; border-radius: 3px; padding: 10px 18px; color: #161b22; font: inherit; font-size: 14px; cursor: pointer; margin-top: 8px; }
 button:focus-visible { outline: 3px solid white; outline-offset: 5px; }
 button:disabled { opacity: .4; cursor: wait; }
-footer { position: absolute; bottom: 22px; left: 32px; right: 32px; font-size: 10px; letter-spacing: .15em; color: #7995b0; pointer-events: none; display: flex; justify-content: space-between; }
-@media (max-width: 680px) { #hud { inset: 16px 16px auto; gap: 12px; flex-wrap: wrap; } #hud div:first-child { flex-basis: 100%; } strong { font-size: 15px; } #overlay { left: 5%; width: 90%; padding: 22px; } footer { left: 16px; right: 16px; } footer span { display: none; } }
+footer { position: absolute; bottom: 20px; left: 32px; right: 32px; font-size: 12px; color: #a3acb8; pointer-events: none; display: flex; justify-content: space-between; }
+@media (max-width: 680px) { #hud { inset: 16px 16px auto; gap: 12px; flex-wrap: wrap; } #hud div:first-child { flex-basis: 100%; } strong { font-size: 15px; } #overlay { left: 5%; width: 90%; padding: 22px; } footer { left: 16px; right: 16px; } footer span:last-child { display: none; } }

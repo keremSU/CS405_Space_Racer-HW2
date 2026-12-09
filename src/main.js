@@ -13,17 +13,22 @@ let ready = false;
 const names = { start: 'Hazır', playing: 'Uçuş', paused: 'Duraklatıldı', gameover: 'Oyun bitti', win: 'Hedefe ulaşıldı' };
 
 function updateHUD() {
-  $('state').textContent = names[game.state];
+  $('state').textContent = game.state === 'playing' && view.cameraRig.isIntro ? 'Açılış uçuşu' : names[game.state];
   $('lives').textContent = `${game.lives} / 3`;
   $('score').textContent = game.score;
   $('distance').textContent = `${Math.ceil(game.distance)} u`;
   $('speed').textContent = `${game.speed.toFixed(0)} u/s`;
+  const cameraName = view.cameraRig.view === 'chase' ? 'Takip' : 'Kokpit';
+  let cameraLabel = cameraName;
+  if (view.cameraRig.isIntro) cameraLabel = 'Açılış';
+  else if (view.cameraRig.phase === 'transition') cameraLabel = `Geçiş → ${cameraName}`;
+  $('camera-mode').textContent = cameraLabel;
   $('overlay').hidden = game.state === 'playing';
   const content = {
-    start: ['Space Racer', 'Gezegene ulaş. Asteroidleri vur veya onlardan kaç. Üç canın var; normal hızda yolculuk yaklaşık 118 saniye.', 'Uçuşu başlat'],
-    paused: ['Uçuş duraklatıldı', 'Simülasyon saati durdu. P veya aşağıdaki düğmeyle devam et.', 'Devam et'],
-    gameover: ['Sinyal kayboldu', `Üç canını kaybettin. Son skor: ${game.score}. R ile yeniden deneyebilirsin.`, 'Yeniden başlat'],
-    win: ['Hedefe ulaşıldı', `Kalan can: ${game.lives} · Son skor: ${game.score}.`, 'Yeniden başlat'],
+    start: ['Space Racer', 'Asteroidlerden kaç veya lazerle vur. Üç canın bitmeden gezegene ulaş.', 'Uçuşu başlat'],
+    paused: ['Duraklatıldı', 'P ile veya aşağıdaki düğmeyle devam edebilirsin.', 'Devam et'],
+    gameover: ['Oyun bitti', `Skor: ${game.score}. R ile yeniden başlayabilirsin.`, 'Yeniden başlat'],
+    win: ['Gezegene ulaştın', `Skor: ${game.score} · Kalan can: ${game.lives}`, 'Yeniden başlat'],
   }[game.state];
   if (content) {
     $('title').textContent = content[0];
@@ -37,18 +42,19 @@ function restart() {
   keys.clear();
   accumulator = 0;
   view.buildAsteroids();
+  view.cameraRig.beginIntro(game.ship);
 }
 
 function action() {
   if (!ready) return;
-  if (game.state === 'start') game.start();
+  if (game.state === 'start') { view.cameraRig.beginIntro(game.ship); game.start(); }
   else if (game.state === 'paused') game.togglePause();
   else if (game.state === 'win' || game.state === 'gameover') restart();
   $('action').blur();
   updateHUD();
 }
 $('action').addEventListener('click', action);
-const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyP', 'KeyR', 'Enter']);
+const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyP', 'KeyR', 'KeyC', 'Enter']);
 window.addEventListener('keydown', e => {
   if (!handled.has(e.code)) return;
   e.preventDefault();
@@ -57,6 +63,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyP') { game.togglePause(); accumulator = 0; updateHUD(); }
   if (e.code === 'KeyR') { restart(); updateHUD(); }
+  if (e.code === 'KeyC' && game.state === 'playing') view.cameraRig.toggleView(game.ship);
   if (e.code === 'Enter') action();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -89,7 +96,12 @@ async function boot() {
           throttle: pressed('ShiftLeft', 'ShiftRight') - pressed('ControlLeft', 'ControlRight'),
           fire: keys.has('Space'),
         };
-        while (accumulator >= C.fixedStep) { game.update(C.fixedStep, input); accumulator -= C.fixedStep; }
+        while (accumulator >= C.fixedStep) {
+          // Intro sırasında gemi/asteroidler bekler; kamera oyun zamanından önce açılır.
+          if (!view.cameraRig.isIntro) game.update(C.fixedStep, input);
+          view.cameraRig.update(C.fixedStep, game.ship);
+          accumulator -= C.fixedStep;
+        }
       } else accumulator = 0;
       view.sync();
       updateHUD();
@@ -109,6 +121,7 @@ async function boot() {
         size: t.image.width, height: t.image.height, mipmaps: t.generateMipmaps, minFilter: t.minFilter })),
       skyCameraDistance: view.sky.position.distanceTo(view.camera.position),
       planetRotation: view.planet.rotation.y,
+      camera: view.cameraRig.snapshot(),
     }) });
   } catch (error) {
     console.error(error);

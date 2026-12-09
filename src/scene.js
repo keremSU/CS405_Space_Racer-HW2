@@ -4,6 +4,7 @@ import { CONFIG as C } from './config.js';
 import { createTextureSet } from './textures.js';
 import { createSpaceTextureSet } from './space-textures.js';
 import { createPlanetMaterial, createSkyMaterial } from './spherical.js';
+import { CameraRig } from './cameras/CameraRig.js';
 
 function mesh(geometry, material, parent, position = [0, 0, 0]) {
   const object = new THREE.Mesh(geometry, material);
@@ -27,7 +28,7 @@ export function createShip(textures = createTextureSet()) {
   const glow = uniform(2);
   const flameMaterial = new THREE.MeshStandardNodeMaterial({ map: textures.engineEmission });
   // UV ile emissive texture okunur, oyun zamanına bağlı uniform ile çarpılır.
-    // Gezegen ayrı olarak spherical.js içindeki object-space TSL örneklemesini kullanır.
+  // Gezegen ayrı olarak spherical.js içindeki object-space TSL örneklemesini kullanır.
   flameMaterial.emissiveNode = texture(textures.engineEmission).rgb.mul(glow);
   const flames = [];
   for (const side of [-1, 1]) {
@@ -60,6 +61,7 @@ export class SceneView {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x030917);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.5, 9000);
+    this.cameraRig = new CameraRig(game.ship);
     this.renderer = new THREE.WebGPURenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     container.append(this.renderer.domElement);
@@ -146,9 +148,10 @@ export class SceneView {
       m.scale.setScalar(f.radius * (1 + 3 * f.age / 0.4));
       m.material.opacity = 1 - f.age / 0.4;
     });
-    // Geçici doğrusal takip kamerası; S2 Bézier kamerası değildir.
-    this.camera.position.set(g.ship.x * 0.65, g.ship.y * 0.65 + 6, g.ship.z + 18);
-    this.camera.lookAt(g.ship.x * 0.7, g.ship.y * 0.7, g.ship.z - 65);
+    const eye = this.cameraRig.position;
+    const target = this.cameraRig.target;
+    this.camera.position.set(eye.x, eye.y, eye.z);
+    this.camera.lookAt(target.x, target.y, target.z);
     this.sky.position.copy(this.camera.position);
   }
 }
