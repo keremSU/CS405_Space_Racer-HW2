@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/game.test.js tests/textures.test.js tests/spherical.test.js tests/cameras.test.js",
+    "test": "node --test tests/game.test.js tests/textures.test.js tests/spherical.test.js tests/cameras.test.js tests/god-mode.test.js",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

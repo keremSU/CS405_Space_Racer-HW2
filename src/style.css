@@ -17,3 +17,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: 5px; }
 button:disabled { opacity: .4; cursor: wait; }
 footer { position: absolute; bottom: 20px; left: 32px; right: 32px; font-size: 12px; color: #a3acb8; pointer-events: none; display: flex; justify-content: space-between; }
 @media (max-width: 680px) { #hud { inset: 16px 16px auto; gap: 12px; flex-wrap: wrap; } #hud div:first-child { flex-basis: 100%; } strong { font-size: 15px; } #overlay { left: 5%; width: 90%; padding: 22px; } footer { left: 16px; right: 16px; } footer span:last-child { display: none; } }
+/* Kısa pencerede panel HUD'ın altında kalır; yalnız panel içeriği kaydırılır. */
+@media (max-height: 560px) {
+  #overlay { top: 120px; bottom: 44px; transform: none; overflow-y: auto; }
+}

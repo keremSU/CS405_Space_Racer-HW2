@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { checkGodMode } from './god-browser.js';
 
 // Ayrı Chrome profiliyle localhost üzerinde gerçek renderer + klavye testi.
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -54,6 +55,7 @@ try {
   await page.keyboard.up('Space');
   assert.equal((await snap()).lives, 3);
   await page.screenshot({ path: 'test-results/playing.png' });
+  const godChecks = await checkGodMode(page);
   await page.keyboard.press('KeyP');
   await page.waitForFunction(() => window.spaceRacer.snapshot().state === 'paused');
   const paused = await snap();
@@ -94,8 +96,12 @@ try {
   await page.keyboard.press('KeyC');
   await page.waitForFunction(() => window.spaceRacer.snapshot().camera.view === 'chase' && window.spaceRacer.snapshot().camera.phase === 'follow');
   await page.screenshot({ path: 'test-results/chase.png' });
+  await page.keyboard.press('KeyG');
+  await page.waitForFunction(() => window.spaceRacer.snapshot().god.mode === 'free');
   await page.keyboard.press('KeyR');
   await page.waitForFunction(() => window.spaceRacer.snapshot().score === 0 && window.spaceRacer.snapshot().lives === 3 && window.spaceRacer.snapshot().distance > 5950);
+  assert.equal((await snap()).god.mode, 'off');
+  assert.equal(await page.locator('canvas').evaluate(c => c.style.cursor), 'default');
   await page.waitForFunction(() => window.spaceRacer.snapshot().lives === 2, null, { timeout: 10000 });
   assert.ok((await snap()).invulnerable > 0);
   assert.equal((await snap()).camera.view, 'chase');
@@ -119,6 +125,15 @@ try {
   const hudBounds = await page.locator('#hud').boundingBox();
   const overlayBounds = await page.locator('#overlay').boundingBox();
   assert.ok(hudBounds.y + hudBounds.height < overlayBounds.y, 'HUD must remain above pause overlay');
+  await page.setViewportSize({ width: 650, height: 400 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const shortHud = await page.locator('#hud').boundingBox();
+  const shortPanel = await page.locator('#overlay').boundingBox();
+  assert.ok(shortPanel.y > shortHud.y + shortHud.height, 'short-window panel must not cover HUD');
+  await page.locator('#action').scrollIntoViewIfNeeded();
+  const shortButton = await page.locator('#action').boundingBox();
+  assert.ok(shortButton.y >= shortPanel.y && shortButton.y + shortButton.height <= shortPanel.y + shortPanel.height);
+  await page.screenshot({ path: 'test-results/short-window.png' });
   await page.setViewportSize({ width: 1400, height: 860 });
   await page.goto('http://127.0.0.1:4173/tests/fixtures/textures.html');
   await page.waitForFunction(() => window.textureLab, null, { timeout: 30000 });
@@ -146,7 +161,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(warnings, []);
-  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'intro freezes race and pauses correctly', 'laser score', 'three lives', 'pause freezes simulation and camera while rendering', 'steering', 'speed change', 'moving-ship cockpit transition', 'transition pause and rapid reversal', 'return to chase', 'restart resets camera', 'collision costs one life and starts invulnerability', 'resize', '10 textures and GPU mip chains', 'restart texture memory stable', 'material comparison rendered', 'object-space mapping without UV attribute', 'longitude seam GPU regression', 'sky translation and depth', 'space shader WebGL2 fallback', 'no browser errors'], backend: start.backend, textureCount, textureLab, spaceLabs, errors, warnings };
+  const result = { checks: ['start and 60 asteroids', 'WebGPURenderer', 'intro freezes race and pauses correctly', 'laser score', 'three lives', 'God mode input and full simulation freeze', 'God mode return and pause restore', 'restart exits God mode', 'pause freezes simulation and camera while rendering', 'steering', 'speed change', 'moving-ship cockpit transition', 'transition pause and rapid reversal', 'return to chase', 'restart resets camera', 'collision costs one life and starts invulnerability', 'resize', '10 textures and GPU mip chains', 'restart texture memory stable', 'material comparison rendered', 'object-space mapping without UV attribute', 'longitude seam GPU regression', 'sky translation and depth', 'space shader WebGL2 fallback', 'no browser errors'], backend: start.backend, textureCount, godChecks, textureLab, spaceLabs, errors, warnings };
   await writeFile('test-results/browser.json', JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 } finally {

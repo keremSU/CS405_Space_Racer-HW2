@@ -5,6 +5,7 @@ import { createTextureSet } from './textures.js';
 import { createSpaceTextureSet } from './space-textures.js';
 import { createPlanetMaterial, createSkyMaterial } from './spherical.js';
 import { CameraRig } from './cameras/CameraRig.js';
+import { GodMode } from './cameras/GodMode.js';
 
 function mesh(geometry, material, parent, position = [0, 0, 0]) {
   const object = new THREE.Mesh(geometry, material);
@@ -62,6 +63,7 @@ export class SceneView {
     this.scene.background = new THREE.Color(0x030917);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.5, 9000);
     this.cameraRig = new CameraRig(game.ship);
+    this.godMode = new GodMode();
     this.renderer = new THREE.WebGPURenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     container.append(this.renderer.domElement);
@@ -148,8 +150,9 @@ export class SceneView {
       m.scale.setScalar(f.radius * (1 + 3 * f.age / 0.4));
       m.material.opacity = 1 - f.age / 0.4;
     });
-    const eye = this.cameraRig.position;
-    const target = this.cameraRig.target;
+    const activeCamera = this.godMode.active ? this.godMode : this.cameraRig;
+    const eye = activeCamera.position;
+    const target = activeCamera.target;
     this.camera.position.set(eye.x, eye.y, eye.z);
     this.camera.lookAt(target.x, target.y, target.z);
     this.sky.position.copy(this.camera.position);

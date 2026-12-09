@@ -1,6 +1,6 @@
 # CS405 Project 2 — Space Racer
 
-9 Aralık 2026: Temel oynanış, texture'lar, gezegen/sky ve Bézier kamera dilimi hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`.
+9 Aralık 2026: Temel oynanış, texture'lar, gezegen/sky, Bézier kameralar ve God mode hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`.
 
 ## Çalıştırma
 
@@ -33,11 +33,14 @@ Son komut makinede kurulu Google Chrome ile ayrı, geçici bir profil açar; Vit
 | Shift / Ctrl | Hızı artır / azalt; hız bırakıldığında mevcut değerde kalır |
 | Space | Sınırlı atış hızıyla lazer |
 | C | Takip / kokpit görünümü; 1,2 saniyelik Bézier geçişi |
+| G | God mode'a gir / 1,4 saniyelik Bézier dönüşü başlat |
 | P | Duraklat / devam et |
 | R | Sayfayı yenilemeden yeniden başlat |
 | Enter | Başlangıç, duraklama ve sonuç ekranının düğmesini çalıştır |
 
 Sekme gizlenir veya pencere odağı kaybolursa oyun duraklar, basılı tuşlar temizlenir. Devam için P veya düğme kullanılır.
+
+God mode'da sol fare tuşunu basılı tutup sürükleyerek bakılır; WASD bakış yönünde ileri/geri ve yana, Q/E dünya ekseninde aşağı/yukarı hareket ettirir. Shift daha hızlı hareket sağlar. Bu sırada oyun, lazerler, asteroidler, efekt ömürleri ve koruma süresi donar. G ile dönüş tamamlanana kadar yarış açılmaz. God mode'a duraklatılmışken girildiyse dönüşte yine duraklatılmış kalır. P/C ve ateş God mode'da oyunu değiştirmez; R her aşamada yeniden başlatır. Dönüş animasyonu sırasında tekrar G yok sayılır. Odak kaybında serbest kamera girdileri de temizlenir; kendiliğinden hareket etmez.
 
 Başlat veya R sonrasında 3,2 saniyelik kamera açılışı oynar. Bu sırada yarış saati, gemi ve asteroidler bekler; ardından normal uçuş başlar. P açılışı ve kamera geçişlerini de durdurur. C açılışta, duraklatmada ve sonuç ekranlarında işlemez. Uçuşta bir geçiş bitmeden C'ye tekrar basılabilir; geçiş mevcut konumdan tersine döner.
 
@@ -59,7 +62,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | G4 lazer ve flaş | `src/game.js` / `update`, `destroy`; `src/scene.js` / `sync` | Var; en yakın kesişim, atış sınırı |
 | G5 can ve koruma | `src/game.js` / `update`; `src/scene.js` / `sync` | Üç can, iki saniye, yanıp sönme |
 | G6–G7 skor ve HUD | `src/main.js` / `updateHUD` | Başlangıç, oyun, duraklama ve sonuçlarda görünür |
-| G8 durumlar | `src/game.js`, `src/main.js` | Start, playing, paused, gameover, win, restart var; God mode yok |
+| G8 durumlar | `src/game.js`, `src/main.js`, `src/cameras/GodMode.js` | Start, playing, paused, god, gameover, win ve sayfa yenilemeden restart |
 | S1 scene graph | `src/scene.js` / `createShip`, `sync` | root → wing → engine → animated-flame |
 | S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı, PBR, gezegende aydınlık/karanlık sınırı; görsel geliştirme gerekli |
 | T1 UV ve renk uzayı | `src/textures.js` / `createTextureSet`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Gemi ve asteroid UV'leriyle renk texture; sRGB |
@@ -69,7 +72,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | T5 mipmaps | `src/textures.js` / `makeTexture` | Tüm 10 texture için açık; gezegen atlasında 11, sky atlasında 12 seviye; trilinear filtre |
 | T6 veri/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial` | Roughness haritaları ve motor emissive haritası; TSL alev örneklemesi |
 | S2 Bézier kameralar | `src/cameras/bezier.js`; `src/cameras/CameraRig.js` / `update`, `toggleView` | Kendi Bernstein hesabımız; C¹ iki parçalı intro, göz ve bakış hedefi için chase eğrileri, local-frame kokpit geçişi |
-| S4 God mode | — | Henüz yok; G tuşu bağlı değil |
+| S4 God mode | `src/cameras/FreeCamera.js`; `src/cameras/GodMode.js`; `src/main.js` | Kendi serbest kamera kontrollerimiz, oyun dt=0, render devam eder; iki parçalı C¹ Bézier dönüşü |
 | Üç ek grafik tekniği | — | Henüz yok |
 
 ## Kodun okunma sırası
@@ -82,7 +85,9 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş türevleri.
 7. `src/cameras/bezier.js`: dört noktalı eğri ve hız hesabı.
 8. `src/cameras/CameraRig.js`: açılış, takip ve görünüm geçişi durumları.
-9. `src/main.js`: tuşlar, sabit adımlı simülasyon ve HUD.
+9. `src/cameras/FreeCamera.js`: fare açılarından bakış yönü ve hız×dt ile serbest hareket.
+10. `src/cameras/GodMode.js`: oyunu dondurma, kamera durumunu saklama ve Bézier dönüşü.
+11. `src/main.js`: tuşlar, fare olayları, ayrı oyun/kamera zaman adımları ve HUD.
 
 ## Kaynaklar, kullanım ve bireysel çalışma
 
