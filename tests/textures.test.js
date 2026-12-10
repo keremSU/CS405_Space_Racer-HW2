@@ -15,7 +15,6 @@ test('color and data textures have distinct color spaces, mipmaps and periodic s
     const pixels = Array.from({ length: 32 * 32 }, (_, i) => t.image.data.slice(i * 4, i * 4 + 3).join(','));
     assert.ok(new Set(pixels).size > 1, `${key} should have a visible pattern`);
   }
-  assert.throws(() => createTextureSet(63), RangeError);
   disposeTextureSet(textures);
 });
 

@@ -1,9 +1,11 @@
 import { CONFIG as C } from './config.js';
 import { distanceSquared, movingSpheres } from './collision.js';
+import { EXPLOSION_LIFETIME } from './particles.js';
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const copy = p => ({ x: p.x, y: p.y, z: p.z });
 
+// Basit sabit tohumlu rastgele sayı üreteci (LCG): her oyunda aynı asteroid düzeni.
 function seededRandom(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -11,8 +13,9 @@ function seededRandom(seed) {
   };
 }
 
-// Simülasyon DOM ve renderer içermez. Böylece matematik ve oyun kuralları
-// grafik donanımı olmadan da sınanabilir; öğrenci her adımı takip edebilir.
+// Oyunun kuralları. Burada Three.js veya HTML yok: yalnız sayılar.
+// Durumlar: 'start' → 'playing' ⇄ 'paused' / 'god' → 'win' veya 'gameover'.
+// Her şey hız × dt ile hareket eder; 60 Hz ve 144 Hz'de oyun aynı davranır.
 export class SpaceGame {
   constructor(seed = 405) {
     this.seed = seed;
@@ -24,7 +27,7 @@ export class SpaceGame {
     this.time = 0;
     this.ship = { x: 0, y: 0, z: 0 };
     this.speed = C.initialSpeed;
-    this.lives = 3;
+    this.lives = C.lives;
     this.score = 0;
     this.invulnerable = 0;
     this.cooldown = 0;
@@ -73,7 +76,7 @@ export class SpaceGame {
     this.time += dt;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
-    this.flashes = this.flashes.filter(f => (f.age += dt) < 0.4);
+    this.flashes = this.flashes.filter(f => (f.age += dt) < EXPLOSION_LIFETIME);
     const previousShip = copy(this.ship);
     this.speed = clamp(this.speed + (input.throttle || 0) * C.acceleration * dt, C.minSpeed, C.maxSpeed);
     let ix = input.x || 0, iy = input.y || 0;
@@ -92,6 +95,8 @@ export class SpaceGame {
       this.bolts.push({ ...copy(this.ship), z: this.ship.z - 3, id: this.nextBoltId++, age: 0 });
       this.cooldown = C.fireInterval;
     }
+    // G4: lazer bu karede 'previous'tan 'bolt'a giden bir doğru parçası çizer.
+    // Yalnız son konumu test etseydik hızlı lazer asteroidin içinden atlayabilirdi.
     for (const bolt of this.bolts) {
       const previous = copy(bolt);
       bolt.z -= C.boltSpeed * dt;
@@ -106,6 +111,7 @@ export class SpaceGame {
     }
     this.bolts = this.bolts.filter(b => b.age < C.boltLifetime);
 
+    // G5: gemi–asteroid çarpışması (koruma süresinde test edilmez).
     for (const a of this.asteroids) {
       if (!a.active || this.invulnerable > 0) continue;
       if (movingSpheres(previousShip, this.ship, C.shipRadius, a.previous, a, a.radius) !== null) {

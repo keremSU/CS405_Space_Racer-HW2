@@ -1,14 +1,13 @@
 import { add, sub, scale, copy, zero } from './bezier.js';
-
-export const FREE_CAMERA = Object.freeze({ speed: 40, fastSpeed: 200, sensitivity: 0.003 });
+import { CAMERA } from '../config.js';
 
 export function unit(vector) {
   const length = Math.hypot(vector.x, vector.y, vector.z);
   return length > 0 ? scale(vector, 1 / length) : { x: 0, y: 0, z: -1 };
 }
 
-// Serbest kamera matematiği. Fare/klavye olaylarını main.js gönderir.
-// OrbitControls veya FlyControls kullanılmaz.
+// S4 serbest kamera: yaw (sağ-sol) ve pitch (yukarı-aşağı) açılarından bakış yönü.
+// Fare/klavye olaylarını main.js gönderir. OrbitControls vb. kullanılmaz.
 export class FreeCamera {
   constructor(position, target) {
     this.position = copy(position);
@@ -22,8 +21,8 @@ export class FreeCamera {
   }
 
   look(dx, dy) {
-    this.yaw += dx * FREE_CAMERA.sensitivity;
-    this.pitch -= dy * FREE_CAMERA.sensitivity;
+    this.yaw += dx * CAMERA.mouseSensitivity;
+    this.pitch -= dy * CAMERA.mouseSensitivity;
     // Tam yukarı/aşağı bakışta lookAt'ın up vektörüyle çakışmasını önle.
     const limit = Math.PI / 2 - 0.02;
     this.pitch = Math.max(-limit, Math.min(limit, this.pitch));
@@ -41,7 +40,7 @@ export class FreeCamera {
     movement.y += input.up || 0;
     const length = Math.hypot(movement.x, movement.y, movement.z);
     if (length > 1) movement = scale(movement, 1 / length);
-    const speed = input.fast ? FREE_CAMERA.fastSpeed : FREE_CAMERA.speed;
+    const speed = input.fast ? CAMERA.freeFastSpeed : CAMERA.freeSpeed;
     this.velocity = scale(movement, speed);
     this.position = add(this.position, scale(this.velocity, dt));
     this.target = add(this.position, scale(forward, this.lookDistance));

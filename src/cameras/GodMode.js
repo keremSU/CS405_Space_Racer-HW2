@@ -1,7 +1,8 @@
 import { add, sub, scale, copy, zero, BezierMotion } from './bezier.js';
 import { FreeCamera, unit } from './FreeCamera.js';
+import { CAMERA } from '../config.js';
 
-export const RETURN_DURATION = 1.4;
+export const RETURN_DURATION = CAMERA.godReturnDuration;
 
 // Oyun kamerası God mode boyunca olduğu yerde saklanır. Ayrı kamera serbestçe
 // hareket eder; dönüş tamamlanana kadar oyun saati açılmaz.
@@ -95,11 +96,5 @@ export class GodMode {
         game.state = this.savedState;
       }
     }
-  }
-
-  snapshot() {
-    if (!this.active) return { mode: 'off' };
-    return { mode: this.mode, returnTime: this.returnTime, savedState: this.savedState,
-      position: copy(this.position), target: copy(this.target) };
   }
 }

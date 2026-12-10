@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FreeCamera, FREE_CAMERA } from '../src/cameras/FreeCamera.js';
+import { FreeCamera } from '../src/cameras/FreeCamera.js';
+import { CAMERA as SETTINGS } from '../src/config.js';
 import { GodMode, RETURN_DURATION } from '../src/cameras/GodMode.js';
 import { CameraRig, CAMERA } from '../src/cameras/CameraRig.js';
 import { SpaceGame } from '../src/game.js';
@@ -26,14 +27,14 @@ test('free camera moves in view direction, uses Q/E vertically and caps diagonal
   camera.update(1, { up: 1 }); near(camera.position, p(40, 40, -40));
   camera.update(1, { up: -1 }); near(camera.position, p(40, 0, -40));
   const before = { ...camera.position }; camera.update(1, { forward: 1, right: 1, up: 1 });
-  assert.ok(Math.abs(length(sub(camera.position, before)) - FREE_CAMERA.speed) < 1e-8);
+  assert.ok(Math.abs(length(sub(camera.position, before)) - SETTINGS.freeSpeed) < 1e-8);
   const fastStart = { ...camera.position }; camera.update(1, { forward: 1, fast: true });
-  assert.ok(Math.abs(length(sub(camera.position, fastStart)) - FREE_CAMERA.fastSpeed) < 1e-8);
+  assert.ok(Math.abs(length(sub(camera.position, fastStart)) - SETTINGS.freeFastSpeed) < 1e-8);
 });
 
 test('mouse yaw/pitch changes direction, clamps poles, and movement is dt based', () => {
   const a = new FreeCamera(p(), p(0, 0, -10));
-  a.look(Math.PI / 2 / FREE_CAMERA.sensitivity, 0); a.update(1, { forward: 1 });
+  a.look(Math.PI / 2 / SETTINGS.mouseSensitivity, 0); a.update(1, { forward: 1 });
   near(a.position, p(40, 0, 0));
   a.look(0, -1e6); assert.ok(a.pitch < Math.PI / 2);
   a.look(0, 2e6); assert.ok(a.pitch > -Math.PI / 2);
@@ -81,7 +82,7 @@ test('two-piece return preserves velocity at the joint and restores the saved po
 
 test('looking backward does not collapse the look direction during return', () => {
   const { game, rig, god } = setup(); god.enter(game, rig);
-  god.look(Math.PI / FREE_CAMERA.sensitivity, 2 * god.free.pitch / FREE_CAMERA.sensitivity);
+  god.look(Math.PI / SETTINGS.mouseSensitivity, 2 * god.free.pitch / SETTINGS.mouseSensitivity);
   god.update(1 / 120, {}, game); god.beginReturn();
   for (let i = 0; i < 168; i++) {
     god.update(1 / 120, {}, game);

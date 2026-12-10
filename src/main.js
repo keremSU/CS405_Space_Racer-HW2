@@ -17,7 +17,7 @@ const names = { start: 'Hazır', playing: 'Uçuş', paused: 'Duraklatıldı', go
 
 function updateHUD() {
   $('state').textContent = game.state === 'playing' && view.cameraRig.isIntro ? 'Açılış uçuşu' : names[game.state];
-  $('lives').textContent = `${game.lives} / 3`;
+  $('lives').textContent = `${game.lives} / ${C.lives}`;
   $('score').textContent = game.score;
   $('distance').textContent = `${Math.ceil(game.distance)} u`;
   $('speed').textContent = `${game.speed.toFixed(0)} u/s`;
@@ -135,7 +135,9 @@ async function boot() {
   try {
     view = new SceneView($('viewport'), game);
     await view.renderer.init();
+    view.setupGraphics();
     await view.renderer.compileAsync(view.scene, view.camera);
+    view.render();
     connectMouse();
     ready = true;
     $('action').disabled = false;
@@ -173,29 +175,8 @@ async function boot() {
       } else accumulator = 0;
       view.sync();
       updateHUD();
-      view.renderer.render(view.scene, view.camera);
+      view.render();
     });
-    // Salt okunur tanılama: tarayıcı testi renderer ve simülasyonu değiştiremez.
-    window.spaceRacer = Object.freeze({ snapshot: () => ({
-      state: game.state, time: game.time, lives: game.lives, score: game.score,
-      distance: game.distance, speed: game.speed, ship: { ...game.ship },
-      asteroidCount: game.asteroids.filter(a => a.active).length,
-      bolts: game.bolts.length, invulnerable: game.invulnerable,
-      renderer: view.renderer.isWebGPURenderer,
-      backend: view.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2 fallback',
-      frames: view.renderer.info.render.calls,
-      gpuTextures: view.renderer.info.memory.textures,
-      textures: Object.values(view.textures).map(t => ({ name: t.name, colorSpace: t.colorSpace,
-        size: t.image.width, height: t.image.height, mipmaps: t.generateMipmaps, minFilter: t.minFilter })),
-      skyCameraDistance: view.sky.position.distanceTo(view.camera.position),
-      planetRotation: view.planet.rotation.y,
-      camera: view.cameraRig.snapshot(),
-      god: view.godMode.snapshot(),
-      // Testler bütün oyun verisinin donduğunu aynı kayıt üzerinden doğrular.
-      simulation: JSON.stringify({ time: game.time, ship: game.ship, lives: game.lives, score: game.score,
-        speed: game.speed, cooldown: game.cooldown, invulnerable: game.invulnerable,
-        asteroids: game.asteroids, bolts: game.bolts, flashes: game.flashes }),
-    }) });
   } catch (error) {
     console.error(error);
     $('title').textContent = 'Görüntü başlatılamadı';

@@ -2,6 +2,7 @@ import {
   DataTexture, RGBAFormat, UnsignedByteType, SRGBColorSpace, NoColorSpace,
   RepeatWrapping, LinearFilter, LinearMipmapLinearFilter,
 } from 'three/webgpu';
+import { COLORS, rgb } from './config.js';
 
 const clamp = x => Math.max(0, Math.min(1, x));
 const byte = x => Math.round(clamp(x) * 255);
@@ -62,7 +63,6 @@ export function normalPixels(heights, size, strength = 0.05) {
 }
 
 export function createTextureSet(size = 256) {
-  if (!Number.isInteger(size) || size < 32 || size > 1024 || (size & (size - 1)) !== 0) throw new RangeError('Texture size must be a power of two from 32 to 1024');
   const panels = new Float32Array(size * size);
   const rock = new Float32Array(size * size);
   const panel = (u, v) => {
@@ -96,9 +96,9 @@ export function createTextureSet(size = 256) {
       return [r, r, r];
     }), size, false),
     engineEmission: makeTexture('engine-emission', rgba(size, (u, v) => {
-      // Koyu ızgara ile parlak hücreler; sabit emissive renkten farklıdır.
+      // Koyu ızgara ile parlak hücreler; rengi config.js'teki engineGlow'dan gelir.
       const intensity = (0.15 + 0.85 * panel(u, v)) * (0.65 + 0.35 * Math.sin(v * Math.PI) ** 2);
-      return [0.12 * intensity, 0.8 * intensity, intensity];
+      return rgb(COLORS.engineGlow).map(c => c * intensity);
     }), size, true),
   };
   return textures;

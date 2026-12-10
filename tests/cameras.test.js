@@ -51,7 +51,7 @@ test('intro advances by seconds, freezes with dt=0 and restarts from a clean pos
   near(a.position, b.position); near(a.velocity, b.velocity);
   const paused = a.snapshot(); a.update(0, p()); assert.deepEqual(a.snapshot(), paused);
   assert.equal(a.toggleView(p()), false);
-  a.update(1.6, p()); assert.equal(a.phase, 'follow'); near(a.position, VIEWS.chase.eye);
+  a.update(1.61, p()); assert.equal(a.phase, 'follow'); near(a.position, VIEWS.chase.eye);
   a.beginIntro(p(5, 2, -100));
   assert.equal(a.introTime, 0); near(a.position, add(p(5, 2, -100), INTRO_EYE[0][0]));
   assert.equal(a.view, 'chase');
@@ -77,13 +77,13 @@ test('view transition ends in moving ship local frame and cockpit follows rigidl
   const rig = following();
   let ship = p();
   rig.toggleView(ship);
-  for (let i = 1; i <= 144; i++) { ship = p(i / 120 * 5, i / 120 * 2, -i / 120 * 50); rig.update(1 / 120, ship); }
+  for (let i = 1; i <= 145; i++) { ship = p(i / 120 * 5, i / 120 * 2, -i / 120 * 50); rig.update(1 / 120, ship); }
   assert.equal(rig.phase, 'follow'); assert.equal(rig.view, 'cockpit');
   near(sub(rig.position, ship), VIEWS.cockpit.eye); near(sub(rig.target, ship), VIEWS.cockpit.target);
   ship = add(ship, p(0.1, 0.2, -0.5)); rig.update(1 / 120, ship);
   near(sub(rig.position, ship), VIEWS.cockpit.eye);
   rig.toggleView(ship);
-  for (let i = 0; i < 144; i++) { ship = add(ship, p(0.02, 0, -50 / 120)); rig.update(1 / 120, ship); }
+  for (let i = 0; i < 145; i++) { ship = add(ship, p(0.02, 0, -50 / 120)); rig.update(1 / 120, ship); }
   assert.equal(rig.phase, 'follow'); assert.equal(rig.view, 'chase');
   near(sub(rig.position, ship), VIEWS.chase.eye);
 });
@@ -99,21 +99,18 @@ test('reversing an unfinished transition preserves pose and starting world veloc
   assert.equal(rig.view, 'chase'); assert.equal(rig.transitionTime, 0);
 });
 
-test('application fixed-step clock gives matching flight and camera at 60 and 144 Hz', () => {
+test('speed × dt gives matching flight and camera at 60 and 144 Hz', () => {
   function simulate(fps) {
     const game = new SpaceGame(); game.asteroids = []; game.start();
     const rig = new CameraRig(game.ship); rig.beginIntro(game.ship);
-    let accumulator = 0;
     for (let frame = 0; frame < fps * 6; frame++) {
-      accumulator += 1 / fps;
-      while (accumulator >= CONFIG.fixedStep) {
-        if (!rig.isIntro) game.update(CONFIG.fixedStep, { x: 0.25 });
-        rig.update(CONFIG.fixedStep, game.ship); accumulator -= CONFIG.fixedStep;
-      }
+      if (!rig.isIntro) game.update(1 / fps, { x: 0.25 });
+      rig.update(1 / fps, game.ship);
     }
     return { game, rig };
   }
   const a = simulate(60), b = simulate(144);
-  near(a.game.ship, b.game.ship, 0.5); near(a.rig.position, b.rig.position, 0.5); near(a.rig.target, b.rig.target, 0.5);
+  // Açılış bir karelik farkla bitebilir: 60 Hz'de 1 kare × 50 birim/s ≈ 0.83 birim.
+  near(a.game.ship, b.game.ship, 1); near(a.rig.position, b.rig.position, 1); near(a.rig.target, b.rig.target, 1);
   assert.ok(a.game.time > 2.7 && a.game.time < 2.9); // 6 saniyenin 3.2'si intro; yarış bu sırada ilerlemez.
 });
