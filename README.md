@@ -1,6 +1,6 @@
 # CS405 Project 2 — Space Racer
 
-10 Aralık 2026: Temel oynanış, texture'lar, gezegen/sky, Bézier kameralar, God mode ve üç ek grafik tekniği hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`.
+11 Aralık 2026: Temel oynanış, texture'lar, gezegen/sky, Bézier kameralar, God mode ve üç ek grafik tekniği hazır. Bu bir geliştirme prototipidir; teslim sürümü değildir. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`.
 
 ## Çalıştırma
 
@@ -65,7 +65,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 | S1 scene graph | `src/scene.js` / `createShip`, `sync` | root → wing → engine → animated-flame |
 | S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı, PBR, gezegende aydınlık/karanlık sınırı; görsel geliştirme gerekli |
 | T1 UV ve renk uzayı | `src/textures.js` / `createTextureSet`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Gemi ve asteroid UV'leriyle renk texture; sRGB |
-| T2 spherical mapping | `src/spherical.js` / `sphericalUV`, `sphericalSample`, `createPlanetMaterial` | Object-space TSL, atan/asin UV; analitik gradients ile dikiş düzeltmesi; renk ve roughness atlası |
+| T2 spherical mapping | `src/spherical.js` / `sphericalUV`, `sphericalSample`, `createPlanetMaterial` | Object-space TSL, atan/asin UV; dikişte `fract(u + 0.5)` ile türev seçimi (doğru mip); renk ve roughness atlası |
 | T3 sky texture | `src/space-textures.js` / `createSpaceTextureSet`; `src/scene.js` | Kamera merkezli, içten çizilen yıldız/nebula sky sphere; depthWrite kapalı |
 | T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Panel ve kaya normal map'leri; NoColorSpace |
 | T5 mipmaps | `src/textures.js` / `makeTexture` | Tüm 10 texture için açık; gezegen atlasında 11, sky atlasında 12 seviye; trilinear filtre |
@@ -83,7 +83,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 3. `src/game.js`: renderer'dan bağımsız durum ve kurallar.
 4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
 5. `src/textures.js`: kodla üretilen texeller, renk uzayları, normal üretimi ve filtreleme.
-6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş türevleri.
+6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş düzeltmesi.
 7. `src/cameras/bezier.js`: dört noktalı eğri ve hız hesabı.
 8. `src/cameras/CameraRig.js`: açılış, takip ve görünüm geçişi durumları.
 9. `src/cameras/FreeCamera.js`: fare açılarından bakış yönü ve hız×dt ile serbest hareket.
