@@ -1,11 +1,10 @@
-import { add, sub, scale, copy, zero, BezierMotion } from './bezier.js';
+import { add, sub, scale, copy, zero, cubicBezier, curveFromMotion } from './bezier.js';
 import { FreeCamera, unit } from './FreeCamera.js';
 import { CAMERA } from '../config.js';
 
-export const RETURN_DURATION = CAMERA.godReturnDuration;
-
-// Oyun kamerası God mode boyunca olduğu yerde saklanır. Ayrı kamera serbestçe
-// hareket eder; dönüş tamamlanana kadar oyun saati açılmaz.
+// S4 God mode.  mode: 'off' → 'free' → 'returning' → 'off'
+// G'ye basınca oyun durumu 'god' olur; game.update hiçbir şey yapmaz (dt = 0 gibi),
+// ama render döngüsü çalışmaya devam eder. Oyun kamerasının son hali saklanır.
 export class GodMode {
   constructor() { this.reset(); }
 
@@ -14,8 +13,6 @@ export class GodMode {
     this.free = null;
     this.savedCamera = null;
     this.savedState = null;
-    this.returnTime = 0;
-    this.leg = 0;
   }
 
   get active() { return this.mode !== 'off'; }
@@ -27,7 +24,6 @@ export class GodMode {
     this.free = new FreeCamera(this.savedCamera.position, this.savedCamera.target);
     this.position = copy(this.free.position);
     this.target = copy(this.free.target);
-    this.returnTime = 0;
     this.mode = 'free';
     game.state = 'god';
     return true;
@@ -36,31 +32,34 @@ export class GodMode {
   look(dx, dy) { if (this.mode === 'free') this.free.look(dx, dy); }
   stop() { if (this.free) this.free.stop(); }
 
+  // Dönüş: açılış uçuşu gibi iki parçalı, C¹ kübik Bézier (göz ve bakış noktası için ayrı).
+  //   Parça 1: şu anki konum → ara nokta.   Parça 2: ara nokta → saklanan oyun kamerası.
+  //   Her parça curveFromMotion ile kurulur: P1 = P0 + v0·T/3,  P2 = P3 − v3·T/3.
+  //   Ara noktadaki hız iki parçada aynı → eklem C¹.
+  // Neden ara nokta? Oyuncu tam arkaya bakıyorsa tek eğride bakış noktası
+  // kameranın içinden geçer ve lookAt bir anlığına takla atar. Ara bakış yönünü
+  // iki yönün ortası (ya da tam terslerse yan taraf) seçerek bunu önleriz.
   beginReturn() {
     if (this.mode !== 'free') return false;
     const end = this.savedCamera;
-    const startDirection = unit(sub(this.target, this.position));
-    const endDirection = unit(sub(end.target, end.position));
-    let middleDirection = add(startDirection, endDirection);
-    // Tam ters yöne bakarken düz bir hedef karışımı sıfır olur. Arada yana
-    // bakan bir nokta seçerek 180 derece dönüşte yön belirsizliğini önle.
-    if (Math.hypot(middleDirection.x, middleDirection.y, middleDirection.z) < 0.1) {
-      middleDirection = { x: -startDirection.z, y: 0, z: startDirection.x };
-      if (Math.hypot(middleDirection.x, middleDirection.z) < 0.1) middleDirection = { x: 1, y: 0, z: 0 };
-    }
-    this.middleEye = scale(add(this.position, end.position), 0.5);
-    const endDistance = Math.hypot(end.target.x - end.position.x, end.target.y - end.position.y, end.target.z - end.position.z);
-    const lookDistance = (this.free.lookDistance + endDistance) / 2;
-    this.middleTarget = add(this.middleEye, scale(unit(middleDirection), lookDistance));
-    this.middleVelocity = scale(sub(end.position, this.position), 1 / RETURN_DURATION);
-    this.eyeMotion = new BezierMotion(this.position, this.free.velocity);
-    // Fare bakışının ataleti yoktur. Fare bırakıldığında bakış açısı sabit,
-    // hedefin öteleme hızı kameranın hareket hızına eşittir.
-    this.targetMotion = new BezierMotion(this.target, this.free.velocity);
-    this.eyeMotion.retarget(this.middleEye, this.middleVelocity, RETURN_DURATION / 2);
-    this.targetMotion.retarget(this.middleTarget, this.middleVelocity, RETURN_DURATION / 2);
+    const half = CAMERA.godReturnDuration / 2;
+    const startDir = unit(sub(this.target, this.position));
+    const endDir = unit(sub(end.target, end.position));
+    let midDir = add(startDir, endDir);
+    if (Math.hypot(midDir.x, midDir.y, midDir.z) < 0.1) midDir = { x: -startDir.z, y: 0, z: startDir.x }; // tam ters: yana bak
+    const midEye = scale(add(this.position, end.position), 0.5);
+    const midTarget = add(midEye, scale(unit(midDir), this.free.lookDistance));
+    const midVelocity = scale(sub(end.position, this.position), 1 / CAMERA.godReturnDuration);
+    // Oyun duraklatılmışken girildiyse kamera durarak bitmeli.
+    const resumes = this.savedState === 'playing';
+    const endVelocity = resumes ? end.velocity : zero();
+    const endTargetVelocity = resumes ? end.targetVelocity : zero();
+    const v0 = this.free.velocity;
+    this.eyeCurves = [curveFromMotion(this.position, v0, midEye, midVelocity, half),
+      curveFromMotion(midEye, midVelocity, end.position, endVelocity, half)];
+    this.targetCurves = [curveFromMotion(this.target, v0, midTarget, midVelocity, half),
+      curveFromMotion(midTarget, midVelocity, end.target, endTargetVelocity, half)];
     this.returnTime = 0;
-    this.leg = 0;
     this.mode = 'returning';
     return true;
   }
@@ -73,28 +72,16 @@ export class GodMode {
       this.target = copy(this.free.target);
       return;
     }
-    let remaining = dt;
-    while (remaining > 0 && this.mode === 'returning') {
-      const step = Math.min(remaining, this.eyeMotion.duration - this.eyeMotion.elapsed);
-      this.eyeMotion.advance(step); this.targetMotion.advance(step);
-      this.returnTime += step;
-      remaining -= step;
-      this.position = copy(this.eyeMotion.position);
-      this.target = copy(this.targetMotion.position);
-      if (this.eyeMotion.elapsed < this.eyeMotion.duration - 1e-10) break;
-      if (this.leg === 0) {
-        this.leg = 1;
-        const endVelocity = this.savedState === 'playing' ? this.savedCamera.velocity : zero();
-        const endTargetVelocity = this.savedState === 'playing' ? this.savedCamera.targetVelocity : zero();
-        this.eyeMotion.retarget(this.savedCamera.position, endVelocity, RETURN_DURATION / 2);
-        this.targetMotion.retarget(this.savedCamera.target, endTargetVelocity, RETURN_DURATION / 2);
-      } else {
-        this.position = copy(this.savedCamera.position);
-        this.target = copy(this.savedCamera.target);
-        this.returnTime = RETURN_DURATION;
-        this.mode = 'off';
-        game.state = this.savedState;
-      }
+    // returning: t = geçen süre / parça süresi
+    const half = CAMERA.godReturnDuration / 2;
+    this.returnTime = Math.min(CAMERA.godReturnDuration, this.returnTime + dt);
+    const segment = this.returnTime < half ? 0 : 1;
+    const t = (this.returnTime - segment * half) / half;
+    this.position = cubicBezier(this.eyeCurves[segment], t);
+    this.target = cubicBezier(this.targetCurves[segment], t);
+    if (this.returnTime >= CAMERA.godReturnDuration) {
+      this.mode = 'off';
+      game.state = this.savedState; // oyun kaldığı yerden devam eder
     }
   }
 }

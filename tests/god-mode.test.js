@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FreeCamera } from '../src/cameras/FreeCamera.js';
-import { CAMERA as SETTINGS } from '../src/config.js';
-import { GodMode, RETURN_DURATION } from '../src/cameras/GodMode.js';
-import { CameraRig, CAMERA } from '../src/cameras/CameraRig.js';
+import { GodMode } from '../src/cameras/GodMode.js';
+import { CameraRig } from '../src/cameras/CameraRig.js';
+import { CAMERA } from '../src/config.js';
 import { SpaceGame } from '../src/game.js';
 import { sub, cubicVelocity } from '../src/cameras/bezier.js';
 
+const RETURN_DURATION = CAMERA.godReturnDuration;
 const p = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const length = v => Math.hypot(v.x, v.y, v.z);
 function near(a, b, tolerance = 1e-8) {
@@ -27,14 +28,14 @@ test('free camera moves in view direction, uses Q/E vertically and caps diagonal
   camera.update(1, { up: 1 }); near(camera.position, p(40, 40, -40));
   camera.update(1, { up: -1 }); near(camera.position, p(40, 0, -40));
   const before = { ...camera.position }; camera.update(1, { forward: 1, right: 1, up: 1 });
-  assert.ok(Math.abs(length(sub(camera.position, before)) - SETTINGS.freeSpeed) < 1e-8);
+  assert.ok(Math.abs(length(sub(camera.position, before)) - CAMERA.freeSpeed) < 1e-8);
   const fastStart = { ...camera.position }; camera.update(1, { forward: 1, fast: true });
-  assert.ok(Math.abs(length(sub(camera.position, fastStart)) - SETTINGS.freeFastSpeed) < 1e-8);
+  assert.ok(Math.abs(length(sub(camera.position, fastStart)) - CAMERA.freeFastSpeed) < 1e-8);
 });
 
 test('mouse yaw/pitch changes direction, clamps poles, and movement is dt based', () => {
   const a = new FreeCamera(p(), p(0, 0, -10));
-  a.look(Math.PI / 2 / SETTINGS.mouseSensitivity, 0); a.update(1, { forward: 1 });
+  a.look(Math.PI / 2 / CAMERA.mouseSensitivity, 0); a.update(1, { forward: 1 });
   near(a.position, p(40, 0, 0));
   a.look(0, -1e6); assert.ok(a.pitch < Math.PI / 2);
   a.look(0, 2e6); assert.ok(a.pitch > -Math.PI / 2);
@@ -61,30 +62,31 @@ test('God mode freezes all simulation data and the original game camera', () => 
   assert.equal(game.state, 'god'); assert.equal(simulation(game), before);
 });
 
-test('two-piece return preserves velocity at the joint and restores the saved pose before resuming', () => {
+test('two-piece return is C1 at the joint and ends on the saved pose before resuming', () => {
   const { game, rig, god } = setup();
   god.enter(game, rig); god.update(0.5, { right: 1, fast: true }, game);
   const saved = rig.snapshot(), freeVelocity = { ...god.free.velocity };
   god.beginReturn();
-  near(cubicVelocity(god.eyeMotion.points, 0, RETURN_DURATION / 2), freeVelocity);
-  god.update(RETURN_DURATION / 2, {}, game);
-  assert.equal(god.leg, 1); assert.equal(game.state, 'god');
-  near(cubicVelocity(god.eyeMotion.points, 0, RETURN_DURATION / 2), god.middleVelocity);
-  near(cubicVelocity(god.targetMotion.points, 0, RETURN_DURATION / 2), god.middleVelocity);
+  const half = RETURN_DURATION / 2;
+  near(cubicVelocity(god.eyeCurves[0], 0, half), freeVelocity);
+  near(cubicVelocity(god.eyeCurves[0], 1, half), cubicVelocity(god.eyeCurves[1], 0, half));
+  near(cubicVelocity(god.targetCurves[0], 1, half), cubicVelocity(god.targetCurves[1], 0, half));
+  near(cubicVelocity(god.eyeCurves[1], 1, half), saved.velocity);
+  god.update(half, {}, game);
+  assert.equal(game.state, 'god');
   const beforeFinal = simulation(game);
-  god.update(RETURN_DURATION / 2, {}, game);
+  god.update(half, {}, game);
   assert.equal(god.mode, 'off'); assert.equal(game.state, 'playing');
   near(god.position, saved.position); near(god.target, saved.target);
-  near(god.eyeMotion.velocity, saved.velocity);
   assert.equal(simulation(game), beforeFinal);
   assert.deepEqual(rig.snapshot(), saved);
 });
 
 test('looking backward does not collapse the look direction during return', () => {
   const { game, rig, god } = setup(); god.enter(game, rig);
-  god.look(Math.PI / SETTINGS.mouseSensitivity, 2 * god.free.pitch / SETTINGS.mouseSensitivity);
+  god.look(Math.PI / CAMERA.mouseSensitivity, 2 * god.free.pitch / CAMERA.mouseSensitivity);
   god.update(1 / 120, {}, game); god.beginReturn();
-  for (let i = 0; i < 168; i++) {
+  for (let i = 0; i < 170; i++) {
     god.update(1 / 120, {}, game);
     assert.ok(length(sub(god.target, god.position)) > 5);
     assert.ok(Object.values(god.position).every(Number.isFinite));
@@ -98,7 +100,7 @@ test('God mode from pause returns to pause; invalid entry, repeat return and res
   assert.equal(god.enter(game, rig), false);
   god.beginReturn(); assert.equal(god.beginReturn(), false);
   god.update(RETURN_DURATION + 0.1, {}, game);
-  assert.equal(game.state, 'paused'); near(god.eyeMotion.velocity, p());
+  assert.equal(game.state, 'paused'); near(cubicVelocity(god.eyeCurves[1], 1, RETURN_DURATION / 2), p());
   god.enter(game, rig); god.reset(); game.restart(); rig.beginIntro(game.ship);
   assert.equal(god.active, false); assert.equal(game.state, 'playing'); assert.equal(rig.introTime, 0);
   for (const state of ['start', 'win', 'gameover']) {
