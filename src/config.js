@@ -23,7 +23,6 @@ export const CONFIG = {
   fireInterval: 0.22,     // iki atış arası en kısa süre (s)
   invulnerability: 2,     // çarpışmadan sonraki koruma süresi (s)
   lives: 3,
-  fixedStep: 1 / 120,     // simülasyon adımı (s); main.js her karede bu adımlarla ilerler
 };
 
 // --- Renkler ---------------------------------------------------------

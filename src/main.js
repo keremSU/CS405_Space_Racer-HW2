@@ -1,187 +1,152 @@
 import './style.css';
-import { CONFIG as C } from './config.js';
 import { SpaceGame } from './game.js';
 import { SceneView } from './scene.js';
 
 const game = new SpaceGame();
-const keys = new Set();
+const keys = new Set();   // şu an basılı tuşlar
 const $ = id => document.getElementById(id);
 let view;
-let previousTime;
-let accumulator = 0;
 let ready = false;
-let dragPointer = null;
-let pointerX = 0;
-let pointerY = 0;
-const names = { start: 'Hazır', playing: 'Uçuş', paused: 'Duraklatıldı', god: 'God mode', gameover: 'Oyun bitti', win: 'Hedefe ulaşıldı' };
+let previousTime;
+let dragging = false;     // God mode'da fare sürükleniyor mu
 
+// ---------------------------------------------------------------- HUD
 function updateHUD() {
-  $('state').textContent = game.state === 'playing' && view.cameraRig.isIntro ? 'Açılış uçuşu' : names[game.state];
-  $('lives').textContent = `${game.lives} / ${C.lives}`;
+  $('lives').textContent = '♥'.repeat(game.lives);
   $('score').textContent = game.score;
-  $('distance').textContent = `${Math.ceil(game.distance)} u`;
-  $('speed').textContent = `${game.speed.toFixed(0)} u/s`;
-  const cameraName = view.cameraRig.view === 'chase' ? 'Takip' : 'Kokpit';
-  let cameraLabel = cameraName;
-  if (view.cameraRig.isIntro) cameraLabel = 'Açılış';
-  else if (view.cameraRig.phase === 'transition') cameraLabel = `Geçiş → ${cameraName}`;
-  if (view.godMode.mode === 'free') cameraLabel = 'Serbest';
-  else if (view.godMode.mode === 'returning') cameraLabel = 'Dönüş';
-  $('camera-mode').textContent = cameraLabel;
-  $('overlay').hidden = game.state === 'playing' || game.state === 'god';
-  $('footer-left').textContent = view.godMode.active ? 'Fare sürükle: bak · WASD: hareket · Q/E: aşağı/yukarı · Shift: hızlan' : 'WASD: yön · Space: ateş';
-  $('footer-right').textContent = view.godMode.active ? 'G: oyun kamerasına dön' : 'C: kamera · G: God mode · P: duraklat';
-  if (view.godMode.mode === 'returning') {
-    $('footer-left').textContent = 'Oyun kamerasına dönülüyor; yarış bekliyor.';
-    $('footer-right').textContent = '';
-  }
-  const content = {
-    start: ['Space Racer', 'Asteroidlerden kaç veya lazerle vur. Üç canın bitmeden gezegene ulaş.', 'Uçuşu başlat'],
-    paused: ['Duraklatıldı', 'P ile veya aşağıdaki düğmeyle devam edebilirsin.', 'Devam et'],
-    gameover: ['Oyun bitti', `Skor: ${game.score}. R ile yeniden başlayabilirsin.`, 'Yeniden başlat'],
-    win: ['Gezegene ulaştın', `Skor: ${game.score} · Kalan can: ${game.lives}`, 'Yeniden başlat'],
+  $('distance').textContent = Math.ceil(game.distance);
+  $('speed').textContent = Math.round(game.speed);
+
+  // Başlangıç, duraklama ve sonuç ekranı: [başlık, mesaj, düğme]
+  const screen = {
+    start: ['Space Racer', 'Asteroidleri vur ya da kaç. Canların bitmeden gezegene ulaş.', 'Başlat'],
+    paused: ['Duraklatıldı', 'Devam etmek için P.', 'Devam et'],
+    gameover: ['Oyun bitti', `Skor: ${game.score}`, 'Yeniden başlat'],
+    win: ['Gezegene ulaştın!', `Skor: ${game.score}`, 'Yeniden başlat'],
   }[game.state];
-  if (content) {
-    $('title').textContent = content[0];
-    $('message').textContent = content[1];
-    $('action').textContent = content[2];
+  $('overlay').classList.toggle('hidden', !screen);
+  if (screen) {
+    $('title').textContent = screen[0];
+    $('message').textContent = screen[1];
+    $('action').textContent = screen[2];
+    $('controls').style.display = game.state === 'start' ? '' : 'none';
   }
+
+  let hint = '';
+  if (view.godMode.mode === 'free') hint = 'God mode — fareyle sürükle: bak · WASD: hareket · Q/E: aşağı/yukarı · G: geri dön';
+  else if (view.godMode.mode === 'returning') hint = 'Oyun kamerasına dönülüyor…';
+  $('hint').textContent = hint;
 }
 
+// ---------------------------------------------------------------- Oyun durumları
 function restart() {
   view.godMode.reset();
-  stopDragging();
   game.restart();
   keys.clear();
-  accumulator = 0;
   view.buildAsteroids();
   view.cameraRig.beginIntro(game.ship);
 }
 
 function action() {
   if (!ready) return;
-  if (game.state === 'start') { view.cameraRig.beginIntro(game.ship); game.start(); }
+  if (game.state === 'start') { game.start(); view.cameraRig.beginIntro(game.ship); }
   else if (game.state === 'paused') game.togglePause();
   else if (game.state === 'win' || game.state === 'gameover') restart();
   $('action').blur();
-  updateHUD();
 }
 $('action').addEventListener('click', action);
 
-function stopDragging() {
-  if (!view) return;
-  const canvas = view.renderer.domElement;
-  const pointer = dragPointer;
-  dragPointer = null;
-  if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
-  canvas.style.cursor = view.godMode.mode === 'free' ? 'grab' : 'default';
-}
-
+// Dönüş sürerken G'ye basmak hiçbir şey yapmaz.
 function toggleGodMode() {
-  if (view.godMode.mode === 'returning') return;
   if (view.godMode.mode === 'free') view.godMode.beginReturn();
-  else if (!view.godMode.enter(game, view.cameraRig)) return;
+  else if (view.godMode.mode === 'off') view.godMode.enter(game, view.cameraRig);
   keys.clear();
-  accumulator = 0;
-  stopDragging();
-  updateHUD();
 }
 
-function connectMouse() {
-  const canvas = view.renderer.domElement;
-  canvas.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || view.godMode.mode !== 'free') return;
-    e.preventDefault();
-    dragPointer = e.pointerId;
-    pointerX = e.clientX; pointerY = e.clientY;
-    canvas.setPointerCapture(e.pointerId);
-    canvas.style.cursor = 'grabbing';
-  });
-  canvas.addEventListener('pointermove', e => {
-    if (dragPointer !== e.pointerId || view.godMode.mode !== 'free') return;
-    view.godMode.look(e.clientX - pointerX, e.clientY - pointerY);
-    pointerX = e.clientX; pointerY = e.clientY;
-  });
-  canvas.addEventListener('pointerup', stopDragging);
-  canvas.addEventListener('pointercancel', stopDragging);
-  canvas.addEventListener('lostpointercapture', stopDragging);
-}
+// ---------------------------------------------------------------- Klavye
+const gameKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'Enter'];
 
-const handled = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyG', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyP', 'KeyR', 'KeyC', 'Enter']);
 window.addEventListener('keydown', e => {
-  if (!handled.has(e.code)) return;
-  e.preventDefault();
+  if (gameKeys.includes(e.code)) e.preventDefault(); // Space sayfayı kaydırmasın
   if (!ready) return;
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === 'KeyP') { game.togglePause(); accumulator = 0; updateHUD(); }
-  if (e.code === 'KeyR') { restart(); updateHUD(); }
+  if (e.code === 'KeyP') game.togglePause();
+  if (e.code === 'KeyR') restart();
   if (e.code === 'KeyC' && game.state === 'playing') view.cameraRig.toggleView(game.ship);
   if (e.code === 'KeyG') toggleGodMode();
   if (e.code === 'Enter') action();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
+
+// Pencere odağı kaybolursa veya sekme gizlenirse tuşlar "basılı" kalmasın; oyun duraklasın.
 function loseFocus() {
   keys.clear();
-  stopDragging();
-  if (view) view.godMode.stop();
-  if (game.state === 'playing') { game.togglePause(); accumulator = 0; updateHUD(); }
+  dragging = false;
+  if (game.state === 'playing') game.togglePause();
 }
 window.addEventListener('blur', loseFocus);
 document.addEventListener('visibilitychange', () => { if (document.hidden) loseFocus(); });
-const pressed = (...codes) => codes.some(c => keys.has(c)) ? 1 : 0;
+
+const pressed = (...codes) => (codes.some(c => keys.has(c)) ? 1 : 0);
+
+// ---------------------------------------------------------------- Fare (yalnız God mode)
+function connectMouse(canvas) {
+  canvas.addEventListener('mousedown', () => { dragging = view.godMode.mode === 'free'; });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (dragging) view.godMode.look(e.movementX, e.movementY);
+  });
+}
+
+// ---------------------------------------------------------------- Ana döngü
+function frame(timestamp) {
+  // dt: önceki kareden bu yana geçen saniye. Her hareket hız × dt ile ilerler,
+  // böylece 60 Hz ve 144 Hz ekranda oyun aynı hızda akar. Sekme arka plandayken
+  // büyük bir sıçrama olmasın diye dt 0.05 s ile sınırlanır.
+  const dt = previousTime === undefined ? 0 : Math.min((timestamp - previousTime) / 1000, 0.05);
+  previousTime = timestamp;
+
+  if (view.godMode.active) {
+    // God mode: oyun donmuş (state = 'god', game.update hiçbir şey yapmaz).
+    // Yalnız serbest kamera gerçek dt ile hareket eder.
+    view.godMode.update(dt, {
+      forward: pressed('KeyW') - pressed('KeyS'),
+      right: pressed('KeyD') - pressed('KeyA'),
+      up: pressed('KeyE') - pressed('KeyQ'),
+      fast: pressed('ShiftLeft', 'ShiftRight') === 1,
+    }, game);
+  } else if (game.state === 'playing') {
+    const input = {
+      x: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'),
+      y: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'),
+      throttle: pressed('ShiftLeft', 'ShiftRight') - pressed('ControlLeft', 'ControlRight'),
+      fire: keys.has('Space'),
+    };
+    // Açılış uçuşunda gemi ve asteroidler bekler, yalnız kamera hareket eder.
+    if (!view.cameraRig.isIntro) game.update(dt, input);
+    view.cameraRig.update(dt, game.ship);
+  }
+  // Pause'da hiçbir şey güncellenmez ama sahne çizilmeye devam eder.
+  view.sync();
+  updateHUD();
+  view.render();
+}
 
 async function boot() {
   try {
     view = new SceneView($('viewport'), game);
     await view.renderer.init();
     view.setupGraphics();
-    await view.renderer.compileAsync(view.scene, view.camera);
-    view.render();
-    connectMouse();
+    connectMouse(view.renderer.domElement);
     ready = true;
     $('action').disabled = false;
-    updateHUD();
-    view.renderer.setAnimationLoop(timestamp => {
-      const dt = previousTime === undefined ? 0 : Math.min((timestamp - previousTime) / 1000, 0.25);
-      previousTime = timestamp;
-      // Sabit küçük simülasyon adımları, farklı ekran hızlarında aynı davranışı verir.
-      // Pause durumunda simülasyon ilerlemez; renderer çalışmaya devam eder.
-      if (view.godMode.active) {
-        // Oyun dt=0 alır; serbest kamera/dönüş gerçek render dt'siyle ilerler.
-        accumulator = 0;
-        game.update(0);
-        view.godMode.update(dt, {
-          forward: pressed('KeyW') - pressed('KeyS'),
-          right: pressed('KeyD') - pressed('KeyA'),
-          up: pressed('KeyE') - pressed('KeyQ'),
-          fast: pressed('ShiftLeft', 'ShiftRight') === 1,
-        }, game);
-        if (!view.godMode.active) { keys.clear(); stopDragging(); }
-      } else if (game.state === 'playing') {
-        accumulator += dt;
-        const input = {
-          x: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'),
-          y: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'),
-          throttle: pressed('ShiftLeft', 'ShiftRight') - pressed('ControlLeft', 'ControlRight'),
-          fire: keys.has('Space'),
-        };
-        while (accumulator >= C.fixedStep) {
-          // Intro sırasında gemi/asteroidler bekler; kamera oyun zamanından önce açılır.
-          if (!view.cameraRig.isIntro) game.update(C.fixedStep, input);
-          view.cameraRig.update(C.fixedStep, game.ship);
-          accumulator -= C.fixedStep;
-        }
-      } else accumulator = 0;
-      view.sync();
-      updateHUD();
-      view.render();
-    });
+    view.renderer.setAnimationLoop(frame);
   } catch (error) {
     console.error(error);
     $('title').textContent = 'Görüntü başlatılamadı';
-    $('message').textContent = 'Güncel Chrome veya Edge ile localhost üzerinden aç. Ayrıntı için tarayıcı konsoluna bak.';
-    $('action').textContent = 'Renderer başlatılamadı';
+    $('message').textContent = 'Güncel Chrome veya Edge ile aç; ayrıntı tarayıcı konsolunda.';
   }
 }
 boot();

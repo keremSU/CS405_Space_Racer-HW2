@@ -22,7 +22,7 @@ npm run build
 
 ## Ayarlar
 
-Oynanış, renk, ışık, kamera ve efekt ayarları `src/config.js` içinde. Gemi ve asteroid geometrisinin ölçüleri ile küçük animasyon değerleri, ait oldukları yerde, `src/scene.js` içinde kalır.
+Oynanış, renk, ışık, kamera ve efekt ayarları `src/config.js` içinde. Gemi ve asteroid geometrisinin ölçüleri ile küçük animasyon değerleri, ait oldukları yerde, `src/scene.js` içinde kalır. Arayüz renkleri `src/style.css` başındaki `:root` değişkenlerinde.
 
 ## Kontroller
 
@@ -90,7 +90,7 @@ Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır.
 10. `src/cameras/GodMode.js`: oyunu dondurma, kamera durumunu saklama ve Bézier dönüşü.
 11. `src/particles.js`, `src/graphics/ParticleView.js`: patlama matematiği ve paylaşılan çizim havuzu.
 12. `src/graphics/Environment.js`, `src/graphics/BloomEffect.js`: çevre yansıması ve render geçişleri.
-13. `src/main.js`: tuşlar, fare olayları, ayrı oyun/kamera zaman adımları ve HUD.
+13. `src/main.js`: tuşlar, fare olayları, hız × dt ile ilerleyen ana döngü ve HUD.
 
 ## Kaynaklar, kullanım ve bireysel çalışma
 

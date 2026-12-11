@@ -7,24 +7,33 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>
-    <main id="app">
-      <div id="viewport" aria-label="Uzay yarışı sahnesi"></div>
-      <header id="hud" aria-label="Oyun göstergeleri">
-        <div><small>Space Racer</small><strong id="state">Yükleniyor</strong></div>
-        <div><small>Can</small><strong id="lives">3 / 3</strong></div>
-        <div><small>Skor</small><strong id="score">0</strong></div>
-        <div><small>Mesafe</small><strong id="distance">6000 u</strong></div>
-        <div><small>Hız</small><strong id="speed">50 u/s</strong></div>
-        <div><small>Kamera</small><strong id="camera-mode">Takip</strong></div>
-      </header>
-      <section id="overlay" aria-labelledby="title">
-        <h1 id="title">Space Racer</h1>
-        <p id="message">Sahne hazırlanıyor…</p>
-        <p class="controls">WASD / oklar: yön<br>Shift: hızlan · Ctrl: yavaşla · Space: ateş<br>C: takip / kokpit · G: God mode · P: duraklat · R: yeniden başlat<br>God mode: fare sürükle, WASD, Q/E ve Shift</p>
-        <button id="action" disabled>Yükleniyor…</button>
-      </section>
-      <footer><span id="footer-left">WASD: yön · Space: ateş</span><span id="footer-right">C: kamera · G: God mode · P: duraklat</span></footer>
-    </main>
+    <div id="viewport"></div>
+
+    <!-- G7: oyun boyunca görünen göstergeler -->
+    <div id="hud">
+      <span>Can <b id="lives"></b></span>
+      <span>Skor <b id="score">0</b></span>
+      <span>Mesafe <b id="distance">0</b></span>
+      <span>Hız <b id="speed">0</b></span>
+    </div>
+
+    <!-- G8: başlangıç / duraklatma / sonuç ekranı -->
+    <div id="overlay">
+      <h1 id="title">Space Racer</h1>
+      <p id="message">Yükleniyor…</p>
+      <table id="controls">
+        <tr><td>WASD / oklar</td><td>yön</td></tr>
+        <tr><td>Shift / Ctrl</td><td>hızlan / yavaşla</td></tr>
+        <tr><td>Space</td><td>lazer</td></tr>
+        <tr><td>C</td><td>takip / kokpit kamera</td></tr>
+        <tr><td>G</td><td>God mode (fare + WASD, Q/E)</td></tr>
+        <tr><td>P / R</td><td>duraklat / yeniden başlat</td></tr>
+      </table>
+      <button id="action" disabled>Başlat</button>
+    </div>
+
+    <!-- God mode'da kısa kontrol ipucu -->
+    <div id="hint"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
