@@ -19,10 +19,10 @@ function updateHUD() {
 
   // Başlangıç, duraklama ve sonuç ekranı: [başlık, mesaj, düğme]
   const screen = {
-    start: ['Space Racer', 'Asteroidleri vur ya da kaç. Canların bitmeden gezegene ulaş.', 'Başlat'],
-    paused: ['Duraklatıldı', 'Devam etmek için P.', 'Devam et'],
-    gameover: ['Oyun bitti', `Skor: ${game.score}`, 'Yeniden başlat'],
-    win: ['Gezegene ulaştın!', `Skor: ${game.score}`, 'Yeniden başlat'],
+    start: ['Space Racer', 'Shoot or dodge the asteroids. Reach the planet before you run out of lives.', 'Start'],
+    paused: ['Paused', 'Press P to continue.', 'Resume'],
+    gameover: ['Game over', `Score: ${game.score}`, 'Restart'],
+    win: ['You reached the planet!', `Score: ${game.score}`, 'Restart'],
   }[game.state];
   $('overlay').classList.toggle('hidden', !screen);
   if (screen) {
@@ -33,8 +33,8 @@ function updateHUD() {
   }
 
   let hint = '';
-  if (view.godMode.mode === 'free') hint = 'God mode — fareyle sürükle: bak · WASD: hareket · Q/E: aşağı/yukarı · G: geri dön';
-  else if (view.godMode.mode === 'returning') hint = 'Oyun kamerasına dönülüyor…';
+  if (view.godMode.mode === 'free') hint = 'God mode — drag mouse: look · WASD: move · Q/E: down/up · G: return';
+  else if (view.godMode.mode === 'returning') hint = 'Returning to the game camera…';
   $('hint').textContent = hint;
 }
 
@@ -145,8 +145,8 @@ async function boot() {
     view.renderer.setAnimationLoop(frame);
   } catch (error) {
     console.error(error);
-    $('title').textContent = 'Görüntü başlatılamadı';
-    $('message').textContent = 'Güncel Chrome veya Edge ile aç; ayrıntı tarayıcı konsolunda.';
+    $('title').textContent = 'Could not start the renderer';
+    $('message').textContent = 'Open in a recent Chrome or Edge; details are in the browser console.';
   }
 }
 boot();

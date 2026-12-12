@@ -1,115 +1,115 @@
 # CS405 Project 2 — Space Racer
 
-Gemiyle gezegene uçulan, yoldaki asteroidlerin lazerle vurulduğu 3B uzay yarışı. Three.js sürümü **tam `0.187.0`**, renderer `WebGPURenderer`, shader'lar TSL.
+A 3D space race: fly the ship to the planet and shoot the asteroids on the way with the laser. Three.js version **exactly `0.187.0`**, renderer `WebGPURenderer`, shaders in TSL.
 
-**GitHub:** (eklenecek)
+**GitHub:** https://github.com/keremSU/CS405_Space_Racer-HW2
 
-## Çalıştırma
+## Running
 
-Node.js 22.12+ önerilir. Bu klasörde:
+Node.js 22.12+ is recommended. In this folder:
 
 ```sh
 npm install
 npm run dev
 ```
 
-Terminalin verdiği localhost adresini güncel Chrome veya Edge'de aç. Başlat düğmesine veya Enter'a bas. Renderer başlatılamazsa ekranda açıklama görünür. WebGPURenderer, WebGPU yoksa kendi WebGL2 backend'ine döner; klasik WebGLRenderer kullanılmaz.
+Open the localhost address printed in the terminal in a recent Chrome or Edge. Press the Start button or Enter. If the renderer cannot start, an explanation appears on screen. When WebGPU is not available, WebGPURenderer falls back to its own WebGL2 backend; the classic WebGLRenderer is not used.
 
 ```sh
 npm test
 npm run build
 ```
 
-`npm test` grafik kartı gerektirmeden matematiği ve oyun kurallarını sınar (çarpışma, Bézier, God mode, texture'lar, parçacıklar).
+`npm test` checks the math and the game rules without a graphics card (collision, Bézier, God mode, textures, particles).
 
-## Ayarlar
+## Settings
 
-Oynanış, renk, ışık, kamera ve efekt ayarları `src/config.js` içinde. Gemi ve asteroid geometrisinin ölçüleri ile küçük animasyon değerleri, ait oldukları yerde, `src/scene.js` içinde kalır. Arayüz renkleri `src/style.css` başındaki `:root` değişkenlerinde.
+Gameplay, colour, light, camera and effect settings are in `src/config.js`. The measurements of the ship and asteroid geometry and small animation values stay where they belong, in `src/scene.js`. UI colours are the `:root` variables at the top of `src/style.css`.
 
-## Kontroller
+## Controls
 
-| Tuş | İşlev |
+| Key | Action |
 | --- | --- |
-| WASD / oklar | Sağ-sol ve yukarı-aşağı yönlendirme |
-| Shift / Ctrl | Hızı artır / azalt; hız bırakıldığında mevcut değerde kalır |
-| Space | Sınırlı atış hızıyla lazer |
-| C | Takip / kokpit görünümü; 1,2 saniyelik Bézier geçişi |
-| G | God mode'a gir / 1,4 saniyelik Bézier dönüşü başlat |
-| P | Duraklat / devam et |
-| R | Sayfayı yenilemeden yeniden başlat |
-| Enter | Başlangıç, duraklama ve sonuç ekranının düğmesini çalıştır |
+| WASD / arrows | Steer left-right and up-down |
+| Shift / Ctrl | Speed up / slow down; when released the speed stays at its current value |
+| Space | Laser with a limited fire rate |
+| C | Chase / cockpit view; 1.2-second Bézier transition |
+| G | Enter God mode / start the 1.4-second Bézier return |
+| P | Pause / resume |
+| R | Restart without reloading the page |
+| Enter | Press the button of the start, pause and result screens |
 
-Sekme gizlenir veya pencere odağı kaybolursa oyun duraklar, basılı tuşlar temizlenir. Devam için P veya düğme kullanılır.
+If the tab is hidden or the window loses focus, the game pauses and held keys are cleared. Use P or the button to continue.
 
-God mode'da sol fare tuşunu basılı tutup sürükleyerek bakılır; WASD bakış yönünde ileri/geri ve yana, Q/E dünya ekseninde aşağı/yukarı hareket ettirir. Shift daha hızlı hareket sağlar. Bu sırada oyun, lazerler, asteroidler, efekt ömürleri ve koruma süresi donar. G ile dönüş tamamlanana kadar yarış açılmaz. God mode'a duraklatılmışken girildiyse dönüşte yine duraklatılmış kalır. P/C ve ateş God mode'da oyunu değiştirmez; R her aşamada yeniden başlatır. Dönüş animasyonu sırasında tekrar G yok sayılır. Odak kaybında serbest kamera girdileri de temizlenir; kendiliğinden hareket etmez.
+In God mode, hold the left mouse button and drag to look; WASD moves forward/back and sideways along the view direction, Q/E move down/up along the world axis. Shift moves faster. Meanwhile the game, lasers, asteroids, effect lifetimes and the invulnerability timer are frozen. The race does not resume until the return started with G is finished. If God mode was entered while paused, the game is still paused after the return. P/C and firing do not change the game in God mode; R restarts at any stage. Pressing G again during the return animation is ignored. On focus loss the free camera inputs are cleared too; it does not move by itself.
 
-Başlat veya R sonrasında 3,2 saniyelik kamera açılışı oynar. Bu sırada yarış saati, gemi ve asteroidler bekler; ardından normal uçuş başlar. P açılışı ve kamera geçişlerini de durdurur. C açılışta, duraklatmada ve sonuç ekranlarında işlemez. Uçuşta bir geçiş bitmeden C'ye tekrar basılabilir; geçiş mevcut konumdan tersine döner. God mode dönüşü iki parçalı, C¹ eklemli bir Bézier eğrisidir.
+After Start or R, a 3.2-second camera intro plays. During it the race clock, the ship and the asteroids wait; then normal flight begins. P also stops the intro and camera transitions. C does nothing during the intro, while paused and on the result screens. In flight, C can be pressed again before a transition ends; the transition reverses from the current position. The God mode return is a two-piece Bézier curve with a C¹ joint.
 
-## Oyun kuralları
+## Game rules
 
-Gemi -Z yönünde kendiliğinden ilerler. Başlangıçtan görünen gezegen (0, 0, -6000) noktasında, yarıçapı 60 birimdir. Merkeze 90 birim yaklaşmak kazanma koşuludur. Normal hız 50; minimum 40, maksimum 80 birim/s. Düz, engelsiz uçuş normal hızda yaklaşık 118 saniye; hız sınırlarında yaklaşık 74–148 saniye sürer. Yönlendirme koridoru ±26 x, ±16 y'dir. Her şey hız × dt ile hareket eder; oyun 60 Hz ve 144 Hz'de aynı davranır.
+The ship moves along -Z by itself. The planet, visible from the start, is at (0, 0, -6000) with radius 60. Getting within 90 units of its centre wins. Normal speed is 50; minimum 40, maximum 80 units/s. A straight, unobstructed flight takes about 118 seconds at normal speed and about 74–148 seconds at the speed limits. The steering corridor is ±26 in x and ±16 in y. Everything moves with speed × dt; the game behaves the same at 60 Hz and 144 Hz.
 
-60 asteroidin boyutu, ölçeği, rengi ve başlangıç yönü farklıdır. Dönerler; üçte biri yana doğru salınır. Tekrarlanabilir testler için başlangıç dağılımı sabit tohumla üretilir. İlk asteroid ateş etmeyi ve hasarı denemek için geminin önündedir.
+The 60 asteroids differ in size, scale, colour and starting orientation. They tumble; a third of them drift sideways. The starting layout comes from a fixed seed so tests are repeatable. The first asteroid is in front of the ship so firing and damage can be tried.
 
-Her lazer en yakın kesiştiği tek asteroidi yok eder ve bir puan kazandırır. Lazerin o karede aldığı yol bir doğru parçası olarak asteroid küresiyle test edilir; hızlı lazer asteroidin içinden atlayamaz. Gemi çarpışması asteroidin yok olması ve bir can kaybıyla sonuçlanır; puan vermez. Ardından iki saniye koruma ve yanıp sönme vardır. Patlama, 0,9 saniyede dağılıp sönen 28 parçacıktır. Lazer imhası sıcak sarı/turuncu, gemi çarpışması daha kırmızı parçacıklar üretir. Pause ve God mode parçacıkları da dondurur.
+Each laser bolt destroys the single nearest asteroid it hits and gives one point. The path the bolt travels in a frame is tested as a line segment against the asteroid sphere, so a fast bolt cannot skip through an asteroid. A ship collision destroys the asteroid and costs a life; it gives no points. Then there are two seconds of invulnerability with blinking. An explosion is 28 particles that spread out and fade in 0.9 seconds. Laser kills give warm yellow/orange particles, ship collisions redder ones. Pause and God mode freeze the particles too.
 
-## Teknik tablosu
+## Technique table
 
-| Teknik | Kod (dosya / işlev) | Oyunda nerede görünür |
+| Technique | Code (file / function) | Where it shows in the game |
 | --- | --- | --- |
-| G1 hareket ve hız sınırları | `src/game.js` / `SpaceGame.update` | Gemi sürekli ilerler; WASD ile yön, Shift/Ctrl ile 40–80 arası hız (HUD'da Hız) |
-| G2 gezegen, bitiş küresi, süre | `src/config.js`, `src/game.js` / `distance`, `update` | Gezegen baştan ileride görünür, yaklaştıkça büyür; 90 birimde kazanma ekranı |
-| G3 asteroidler | `src/game.js` / `reset`, `update`; `src/scene.js` / `buildAsteroids` | 60 asteroid; farklı boyut, renk ve dönüş, üçte biri yana salınır |
-| G4 lazer ve imha geri bildirimi | `src/game.js` / `update`, `destroy`; `src/collision.js` | Space ile lazer; vurulan asteroid parçacıklarla patlar, skor artar |
-| G5 can ve koruma | `src/game.js` / `update`; `src/scene.js` / `sync` | Çarpışmada HUD'daki kalp azalır, gemi iki saniye yanıp söner |
-| G6–G7 skor ve HUD | `src/main.js` / `updateHUD`; `index.html` / `#hud` | Sol üstte her zaman can, skor, mesafe, hız; skor sonuç ekranlarında da |
-| G8 durumlar | `src/game.js`, `src/main.js`, `src/cameras/GodMode.js` | Başlangıç ekranı, P ile duraklama, G ile God mode, oyun bitti / kazanma, R ile yeniden başlatma |
-| S1 scene graph | `src/scene.js` / `createShip`, `sync` | Gemi: root → wing → engine → animated-flame; motor alevleri titreşir |
-| S2 Bézier kameralar | `src/cameras/bezier.js`; `src/cameras/CameraRig.js` / `update`, `toggleView` | Başlangıçta iki parçalı C¹ açılış uçuşu, uçarken takip kamerası, C ile geminin local frame'inde kokpit geçişi |
-| S3 ışık | `src/scene.js` / `SceneView` | Directional yıldız ışığı ve PBR; gezegenin sağ yarısı aydınlık, sol yarısı karanlık |
-| S4 God mode | `src/cameras/FreeCamera.js`; `src/cameras/GodMode.js`; `src/main.js` / `frame` | G ile oyun donar, render sürer; fare + WASD + Q/E ile serbest kamera; G ile iki parçalı C¹ Bézier dönüşü |
-| T1 UV ve renk uzayı | `src/textures.js` / `createTextureSet`, `makeTexture`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Gemi panelleri ve asteroid kaya dokusu; renk haritaları sRGB, veri haritaları linear |
-| T2 spherical mapping | `src/spherical.js` / `sphericalUV`, `sphericalSample`, `createPlanetMaterial` | Dönen gezegende kıta/okyanus atlası; object-space TSL UV, dikişte `fract(u + 0.5)` ile türev seçimi, dikiş çizgisi yok |
-| T3 sky texture | `src/space-textures.js` / `createSpaceTextureSet`; `src/spherical.js` / `createSkyMaterial` | Arka plandaki yıldızlar ve nebula; kamerayı izleyen, içten çizilen sky sphere, depthWrite kapalı |
-| T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Gemi panel çizgileri ve asteroid yüzey pürüzü ışıkla değişir |
-| T5 mipmaps | `src/textures.js` / `makeTexture` | Uzaktaki asteroidler ve gezegen titremeden görünür; 10 texture'da açık, gezegen atlasında 11, sky atlasında 12 seviye, trilinear filtre |
-| T6 veri/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial`; `src/spherical.js` / `createPlanetMaterial` | Gemi, asteroid ve gezegende roughness haritaları; motor alevinde TSL ile emissive texture |
-| Environment mapping | `src/graphics/Environment.js` / `createEnvironment`, `applyEnvironment` | Gemi gövdesi ve kokpit camında gökyüzü yansıması (sky atlasından PMREM) |
-| Multi-pass post-processing | `src/graphics/BloomEffect.js`; `src/scene.js` / `render` | Motor alevleri, lazerler ve patlamalarda bloom: sahne pass'i, parlaklık eşiği, blur, birleştirme |
-| Particle effects | `src/particles.js` / `sampleParticle`; `src/graphics/ParticleView.js` | Vurulan veya çarpışan asteroidden dışarı dağılan, küçülüp sönen 3B parçacıklar; tek `InstancedMesh` |
+| G1 movement and speed limits | `src/game.js` / `SpaceGame.update` | The ship always moves forward; steer with WASD, speed 40–80 with Shift/Ctrl (Speed in the HUD) |
+| G2 planet, finish sphere, duration | `src/config.js`, `src/game.js` / `distance`, `update` | The planet is visible ahead from the start and grows as you approach; win screen at 90 units |
+| G3 asteroids | `src/game.js` / `reset`, `update`; `src/scene.js` / `buildAsteroids` | 60 asteroids with different size, colour and spin; a third of them drift sideways |
+| G4 laser and kill feedback | `src/game.js` / `update`, `destroy`; `src/collision.js` | Laser with Space; the hit asteroid explodes into particles, the score goes up |
+| G5 lives and invulnerability | `src/game.js` / `update`; `src/scene.js` / `sync` | On a collision a heart disappears from the HUD and the ship blinks for two seconds |
+| G6–G7 score and HUD | `src/main.js` / `updateHUD`; `index.html` / `#hud` | Lives, score, distance and speed always at the top left; the score also on the result screens |
+| G8 states | `src/game.js`, `src/main.js`, `src/cameras/GodMode.js` | Start screen, pause with P, God mode with G, game over / win, restart with R |
+| S1 scene graph | `src/scene.js` / `createShip`, `sync` | Ship: root → wing → engine → animated-flame; the engine flames flicker |
+| S2 Bézier cameras | `src/cameras/bezier.js`; `src/cameras/CameraRig.js` / `update`, `toggleView` | Two-piece C¹ intro flight at the start, chase camera in flight, cockpit transition in the ship's local frame with C |
+| S3 lighting | `src/scene.js` / `SceneView` | Directional star light and PBR; the right half of the planet is lit, the left half is dark |
+| S4 God mode | `src/cameras/FreeCamera.js`; `src/cameras/GodMode.js`; `src/main.js` / `frame` | G freezes the game while rendering continues; free camera with mouse + WASD + Q/E; two-piece C¹ Bézier return with G |
+| T1 UVs and colour space | `src/textures.js` / `createTextureSet`, `makeTexture`; `src/scene.js` / `createShip`, `createAsteroidMaterial` | Ship panels and asteroid rock texture; colour maps are sRGB, data maps are linear |
+| T2 spherical mapping | `src/spherical.js` / `sphericalUV`, `sphericalSample`, `createPlanetMaterial` | Continent/ocean atlas on the spinning planet; object-space TSL UVs, derivative choice with `fract(u + 0.5)` at the seam, no seam line |
+| T3 sky texture | `src/space-textures.js` / `createSpaceTextureSet`; `src/spherical.js` / `createSkyMaterial` | Stars and nebula in the background; a sky sphere that follows the camera, drawn from the inside, depthWrite off |
+| T4 normal map | `src/textures.js` / `normalPixels`; `src/scene.js` | Ship panel lines and asteroid surface roughness change with the light |
+| T5 mipmaps | `src/textures.js` / `makeTexture` | Distant asteroids and the planet show no shimmering; enabled on 10 textures, 11 levels on the planet atlas, 12 on the sky atlas, trilinear filtering |
+| T6 data/emissive texture | `src/scene.js` / `createShip`, `createAsteroidMaterial`; `src/spherical.js` / `createPlanetMaterial` | Roughness maps on the ship, asteroids and planet; emissive texture with TSL on the engine flame |
+| Environment mapping | `src/graphics/Environment.js` / `createEnvironment`, `applyEnvironment` | Sky reflection on the ship hull and cockpit glass (PMREM from the sky atlas) |
+| Multi-pass post-processing | `src/graphics/BloomEffect.js`; `src/scene.js` / `render` | Bloom on engine flames, lasers and explosions: scene pass, brightness threshold, blur, combine |
+| Particle effects | `src/particles.js` / `sampleParticle`; `src/graphics/ParticleView.js` | 3D particles that fly out of a hit or crashed asteroid, shrink and fade; one `InstancedMesh` |
 
-## Kodun okunma sırası
+## Reading order of the code
 
-1. `src/config.js`: oynanış, renk, ışık, kamera ve efekt ayarları.
-2. `src/collision.js`: kendi küre/segment kesişim matematiğimiz.
-3. `src/game.js`: renderer'dan bağımsız durum ve kurallar.
-4. `src/scene.js`: model hiyerarşisi, ışık, GPU çizimi için durum eşleme.
-5. `src/textures.js`: kodla üretilen texeller, renk uzayları, normal üretimi ve filtreleme.
-6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlaslar, TSL UV ve dikiş düzeltmesi.
-7. `src/cameras/bezier.js`: dört noktalı eğri ve hız hesabı.
-8. `src/cameras/CameraRig.js`: açılış, takip ve görünüm geçişi durumları.
-9. `src/cameras/FreeCamera.js`: fare açılarından bakış yönü ve hız×dt ile serbest hareket.
-10. `src/cameras/GodMode.js`: oyunu dondurma, kamera durumunu saklama ve Bézier dönüşü.
-11. `src/particles.js`, `src/graphics/ParticleView.js`: patlama matematiği ve paylaşılan çizim havuzu.
-12. `src/graphics/Environment.js`, `src/graphics/BloomEffect.js`: çevre yansıması ve render geçişleri.
-13. `src/main.js`: tuşlar, fare olayları, hız × dt ile ilerleyen ana döngü ve HUD.
+1. `src/config.js`: gameplay, colour, light, camera and effect settings.
+2. `src/collision.js`: our own sphere/segment intersection math.
+3. `src/game.js`: state and rules, independent of the renderer.
+4. `src/scene.js`: model hierarchy, lighting, mapping state to GPU drawing.
+5. `src/textures.js`: procedurally generated texels, colour spaces, normal generation and filtering.
+6. `src/space-textures.js`, `src/spherical.js`: equirectangular atlases, TSL UVs and the seam fix.
+7. `src/cameras/bezier.js`: four-point curve and velocity.
+8. `src/cameras/CameraRig.js`: intro, chase and view transition states.
+9. `src/cameras/FreeCamera.js`: view direction from mouse angles and free movement with speed × dt.
+10. `src/cameras/GodMode.js`: freezing the game, saving the camera state and the Bézier return.
+11. `src/particles.js`, `src/graphics/ParticleView.js`: explosion math and the shared drawing pool.
+12. `src/graphics/Environment.js`, `src/graphics/BloomEffect.js`: environment reflection and render passes.
+13. `src/main.js`: keys, mouse events, the main loop advancing with speed × dt, and the HUD.
 
-## Kaynaklar, kullanım ve bireysel çalışma
+## Sources, reuse and individual work
 
-Week 9 ve lab kodu yeniden kullanılmadı. Geometriler Three.js primitive'lerinden oluşturuldu; dış model, texture, font veya indirilen görsel yok. Texture'lar başlangıçta CPU üzerinde kodla üretilir ve UV üzerinden gerçek DataTexture olarak örneklenir; yüzey rengi shader içinde sabit bir desenle taklit edilmez. `three` MIT lisanslıdır; lisansı `node_modules/three/LICENSE` dosyasında bulunur.
+No Week 9 or lab code was reused. Geometry is built from Three.js primitives; there are no external models, textures, fonts or downloaded images. Textures are generated in code on the CPU at startup and sampled through UVs as real DataTextures; surface colour is not faked with a fixed pattern inside the shader. `three` is MIT licensed; its licence is in `node_modules/three/LICENSE`.
 
-| Varlık | Kaynak | Lisans / kullanım |
+| Asset | Source | Licence / use |
 | --- | --- | --- |
-| Gemi panel renk/normal/roughness | `src/textures.js` / `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
-| Asteroid renk/normal/roughness | `src/textures.js` / `rockHeight`, `createTextureSet`, `normalPixels` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
-| Motor emissive | `src/textures.js` / `createTextureSet` | Bu proje için kodla üretildi; üçüncü taraf asset yok |
-| Gezegen renk ve roughness | `src/space-textures.js` / `planetSurface`, `createSpaceTextureSet` | Bu proje için kodla üretildi; gerçek Dünya görüntüsü veya dış atlas yok |
-| Yıldız ve nebula sky atlası | `src/space-textures.js` / `createSpaceTextureSet` | Sabit tohumla kodla üretildi; üçüncü taraf asset yok |
-| Yansıma haritası | Aynı sky atlasından Three.js `PMREMGenerator` çıktısı | Yeni dış asset yok; GPU üzerinde türetilir |
-| Geometriler ve favicon | `src/scene.js`, `public/favicon.svg` | Primitive ve SVG şekilleri; dış model/görsel yok |
+| Ship panel colour/normal/roughness | `src/textures.js` / `createTextureSet`, `normalPixels` | Generated in code for this project; no third-party asset |
+| Asteroid colour/normal/roughness | `src/textures.js` / `rockHeight`, `createTextureSet`, `normalPixels` | Generated in code for this project; no third-party asset |
+| Engine emissive | `src/textures.js` / `createTextureSet` | Generated in code for this project; no third-party asset |
+| Planet colour and roughness | `src/space-textures.js` / `planetSurface`, `createSpaceTextureSet` | Generated in code for this project; no real Earth imagery or external atlas |
+| Star and nebula sky atlas | `src/space-textures.js` / `createSpaceTextureSet` | Generated in code with a fixed seed; no third-party asset |
+| Reflection map | Three.js `PMREMGenerator` output from the same sky atlas | No new external asset; derived on the GPU |
+| Geometry and favicon | `src/scene.js`, `public/favicon.svg` | Primitive and SVG shapes; no external model/image |
 
-API başvuruları: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), [DataTexture](https://threejs.org/docs/pages/DataTexture.html), [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html), [TSL](https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language). Bu kaynaklar API başvurusudur; Week 9 yeniden kullanımı olarak sunulmaz.
+API references: [WebGPURenderer](https://threejs.org/docs/pages/WebGPURenderer.html), [DataTexture](https://threejs.org/docs/pages/DataTexture.html), [MeshStandardMaterial](https://threejs.org/docs/pages/MeshStandardMaterial.html), [TSL](https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language). These are API references; they are not presented as Week 9 reuse.
 
-Bloom blur çekirdeği Three.js'nin MIT lisanslı resmi `three/addons/tsl/display/BloomNode.js` eklentisidir. Projedeki kod sahne pass'ini, parametreleri ve son birleştirmeyi kurar; blur çekirdeğinin sıfırdan yazıldığı iddia edilmez. PMREM de Three.js'nin WebGPU sürümünden kullanılır. Parçacık konumu/ömrü ve çarpışma matematiği proje kodundadır.
+The bloom blur kernel is Three.js's official MIT-licensed add-on `three/addons/tsl/display/BloomNode.js`. The project code sets up the scene pass, the parameters and the final combine; it does not claim the blur kernel was written from scratch. PMREM is also used from Three.js's WebGPU build. Particle position/lifetime and collision math are in the project code.
 
-Yapay zekâ kullanımı: Hata ayıklama ve öğrenme için ChatGPT kullanıldı.
+AI use: ChatGPT was used for debugging and learning.

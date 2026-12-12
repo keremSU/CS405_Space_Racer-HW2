@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,25 +11,25 @@
 
     <!-- G7: oyun boyunca görünen göstergeler -->
     <div id="hud">
-      <span>Can <b id="lives"></b></span>
-      <span>Skor <b id="score">0</b></span>
-      <span>Mesafe <b id="distance">0</b></span>
-      <span>Hız <b id="speed">0</b></span>
+      <span>Lives <b id="lives"></b></span>
+      <span>Score <b id="score">0</b></span>
+      <span>Distance <b id="distance">0</b></span>
+      <span>Speed <b id="speed">0</b></span>
     </div>
 
     <!-- G8: başlangıç / duraklatma / sonuç ekranı -->
     <div id="overlay">
       <h1 id="title">Space Racer</h1>
-      <p id="message">Yükleniyor…</p>
+      <p id="message">Loading…</p>
       <table id="controls">
-        <tr><td>WASD / oklar</td><td>yön</td></tr>
-        <tr><td>Shift / Ctrl</td><td>hızlan / yavaşla</td></tr>
-        <tr><td>Space</td><td>lazer</td></tr>
-        <tr><td>C</td><td>takip / kokpit kamera</td></tr>
-        <tr><td>G</td><td>God mode (fare + WASD, Q/E)</td></tr>
-        <tr><td>P / R</td><td>duraklat / yeniden başlat</td></tr>
+        <tr><td>WASD / arrows</td><td>steer</td></tr>
+        <tr><td>Shift / Ctrl</td><td>speed up / slow down</td></tr>
+        <tr><td>Space</td><td>laser</td></tr>
+        <tr><td>C</td><td>chase / cockpit camera</td></tr>
+        <tr><td>G</td><td>God mode (mouse + WASD, Q/E)</td></tr>
+        <tr><td>P / R</td><td>pause / restart</td></tr>
       </table>
-      <button id="action" disabled>Başlat</button>
+      <button id="action" disabled>Start</button>
     </div>
 
     <!-- God mode'da kısa kontrol ipucu -->
